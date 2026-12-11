@@ -9,8 +9,22 @@ import numpy as np
 
 if __package__:
     from .models import Enterprise, WeeklyProductionPlan
+    from .numeric import (
+        FEASIBILITY_TOLERANCE,
+        OBJECTIVE_TOLERANCE,
+        SIMPLEX_OPTIMALITY_TOLERANCE,
+        validate_enterprise_precision,
+        validate_integer_quantity,
+    )
 else:
     from models import Enterprise, WeeklyProductionPlan
+    from numeric import (
+        FEASIBILITY_TOLERANCE,
+        OBJECTIVE_TOLERANCE,
+        SIMPLEX_OPTIMALITY_TOLERANCE,
+        validate_enterprise_precision,
+        validate_integer_quantity,
+    )
 
 
 class SimplexError(Exception):
@@ -95,14 +109,22 @@ class SimplexOptimizer:
     def __init__(
         self,
         max_iterations: int = 10_000,
-        tolerance: float = 1e-10,
+        tolerance: float | None = None,
+        *,
+        feasibility_tolerance: float = FEASIBILITY_TOLERANCE,
+        optimality_tolerance: float = SIMPLEX_OPTIMALITY_TOLERANCE,
+        objective_tolerance: float = OBJECTIVE_TOLERANCE,
     ) -> None:
         """Создать оптимизатор с заданными параметрами вычислений.
 
         Args:
             max_iterations: Верхняя граница числа шагов симплекс-метода;
                 должна быть больше нуля.
-            tolerance: Положительный конечный порог для числовых сравнений.
+            tolerance: Устаревший общий порог. Если задан, переопределяет
+                отдельные допуски для совместимости.
+            feasibility_tolerance: Допуск проверки ограничений.
+            optimality_tolerance: Допуск проверки оптимальности.
+            objective_tolerance: Допуск сравнения значений целевой функции.
 
         Raises:
             ValueError: Если число итераций или порог точности имеют
@@ -116,11 +138,27 @@ class SimplexOptimizer:
             raise ValueError(
                 "Число итераций должно быть положительным целым числом."
             )
-        if not isfinite(tolerance) or tolerance <= 0:
-            raise ValueError("Точность должна быть положительным конечным числом.")
+        if tolerance is not None:
+            feasibility_tolerance = optimality_tolerance = objective_tolerance = tolerance
+        tolerances = (
+            feasibility_tolerance,
+            optimality_tolerance,
+            objective_tolerance,
+        )
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(value)
+            or value <= 0
+            for value in tolerances
+        ):
+            raise ValueError("Точности должны быть положительными конечными числами.")
 
         self.max_iterations = max_iterations
-        self.tolerance = tolerance
+        self.feasibility_tolerance = float(feasibility_tolerance)
+        self.optimality_tolerance = float(optimality_tolerance)
+        self.objective_tolerance = float(objective_tolerance)
+        self.tolerance = self.feasibility_tolerance
 
     def solve(
         self,
@@ -191,15 +229,15 @@ class SimplexOptimizer:
             )
 
         try:
-            matrix = np.asarray(constraints, dtype=float)
-            right_hand_side = np.asarray(bounds, dtype=float)
+            matrix = np.asarray(constraints, dtype=np.float64)
+            right_hand_side = np.asarray(bounds, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise InvalidLinearProgramError(
                 "Матрица ограничений и правые части должны быть числовыми."
             ) from error
 
         if matrix.size == 0:
-            matrix = np.empty((0, c.size), dtype=float)
+            matrix = np.empty((0, c.size), dtype=np.float64)
         if matrix.ndim != 2 or matrix.shape[1] != c.size:
             raise InvalidLinearProgramError(
                 "Число столбцов матрицы ограничений должно совпадать "
@@ -232,9 +270,9 @@ class SimplexOptimizer:
                     )
                 signs.append(normalized_sign)
 
-        if np.any(right_hand_side < -self.tolerance) and any(
+        if np.any(right_hand_side < -self.feasibility_tolerance) and any(
             sign == "<=" for sign, bound in zip(signs, right_hand_side)
-            if bound < -self.tolerance
+            if bound < -self.feasibility_tolerance
         ):
             raise InvalidLinearProgramError(
                 "Для ограничений <= правые части должны быть неотрицательными."
@@ -244,7 +282,7 @@ class SimplexOptimizer:
         normalized_bounds = right_hand_side.copy()
         normalized_signs = signs.copy()
         for row_index, bound in enumerate(normalized_bounds):
-            if bound < -self.tolerance:
+            if bound < -self.feasibility_tolerance:
                 continue
             if bound < 0:
                 normalized_bounds[row_index] = 0.0
@@ -261,11 +299,11 @@ class SimplexOptimizer:
         variable_count = c.size
         constraint_count = normalized_matrix.shape[0]
         if constraint_count == 0:
-            if np.any(c > self.tolerance):
+            if np.any(c > self.optimality_tolerance):
                 raise UnboundedProblemError(
                     "Без ограничений целевая функция не ограничена сверху."
                 )
-            solution = np.zeros(variable_count, dtype=float)
+            solution = np.zeros(variable_count, dtype=np.float64)
             return SimplexResult(
                 solution=solution,
                 objective_value=float(np.dot(c, solution)),
@@ -299,7 +337,7 @@ class SimplexOptimizer:
         augmented_column_count = variable_count + len(extra_columns)
         tableau = np.zeros(
             (constraint_count, augmented_column_count + 1),
-            dtype=float,
+            dtype=np.float64,
         )
         tableau[:, :variable_count] = normalized_matrix
         for extra_index, column in enumerate(extra_columns):
@@ -310,7 +348,7 @@ class SimplexOptimizer:
         total_iterations = 0
 
         if artificial_columns:
-            phase_one_costs = np.zeros(augmented_column_count, dtype=float)
+            phase_one_costs = np.zeros(augmented_column_count, dtype=np.float64)
             phase_one_costs[list(artificial_columns)] = -1.0
             tableau, basis, phase_iterations, phase_history = self._run_simplex(
                 tableau,
@@ -322,14 +360,14 @@ class SimplexOptimizer:
             )
             total_iterations += phase_iterations
             history.extend(phase_history)
-            phase_one_solution = np.zeros(augmented_column_count, dtype=float)
+            phase_one_solution = np.zeros(augmented_column_count, dtype=np.float64)
             phase_one_solution[basis[basis >= 0]] = tableau[
                 np.flatnonzero(basis >= 0), -1
             ]
             phase_one_objective = float(
                 np.dot(phase_one_costs, phase_one_solution)
             )
-            if phase_one_objective < -self.tolerance:
+            if phase_one_objective < -self.feasibility_tolerance:
                 raise InfeasibleProblemError(
                     "Задача линейного программирования несовместна."
                 )
@@ -340,7 +378,7 @@ class SimplexOptimizer:
                 if column in artificial_columns
             ]
             for row_index in artificial_in_basis:
-                if abs(tableau[row_index, -1]) > self.tolerance:
+                if abs(tableau[row_index, -1]) > self.feasibility_tolerance:
                     raise InfeasibleProblemError(
                         "Задача линейного программирования несовместна."
                     )
@@ -349,7 +387,7 @@ class SimplexOptimizer:
                     for column in range(augmented_column_count)
                     if column not in artificial_columns
                     and column not in basis
-                    and abs(tableau[row_index, column]) > self.tolerance
+                    and abs(tableau[row_index, column]) > self.feasibility_tolerance
                 ]
                 if eligible:
                     entering = eligible[0]
@@ -373,7 +411,7 @@ class SimplexOptimizer:
                     f"Достигнут предел итераций ({self.max_iterations})."
                 )
 
-        phase_two_costs = np.zeros(augmented_column_count, dtype=float)
+        phase_two_costs = np.zeros(augmented_column_count, dtype=np.float64)
         phase_two_costs[:variable_count] = c
         tableau, basis, phase_iterations, phase_history = self._run_simplex(
             tableau,
@@ -386,12 +424,12 @@ class SimplexOptimizer:
         total_iterations += phase_iterations
         history.extend(phase_history)
 
-        solution_augmented = np.zeros(augmented_column_count, dtype=float)
+        solution_augmented = np.zeros(augmented_column_count, dtype=np.float64)
         solution_augmented[basis[basis >= 0]] = tableau[
             np.flatnonzero(basis >= 0), -1
         ]
         solution = solution_augmented[:variable_count]
-        solution[np.abs(solution) <= self.tolerance] = 0.0
+        solution[np.abs(solution) <= self.feasibility_tolerance] = 0.0
 
         self._validate_solution(
             solution,
@@ -436,14 +474,16 @@ class SimplexOptimizer:
                     [column not in excluded_columns for column in range(tableau.shape[1] - 1)],
                     dtype=bool,
                 )
-                & (reduced_costs > self.tolerance)
+                & (reduced_costs > self.optimality_tolerance)
             )
             if eligible.size == 0:
                 break
 
             entering_column = int(eligible[0])
             pivot_column = tableau[:, entering_column]
-            eligible_rows = np.flatnonzero(pivot_column > self.tolerance)
+            eligible_rows = np.flatnonzero(
+                pivot_column > self.feasibility_tolerance
+            )
             if eligible_rows.size == 0:
                 if detect_unbounded:
                     raise UnboundedProblemError(
@@ -458,7 +498,10 @@ class SimplexOptimizer:
 
             ratios = tableau[eligible_rows, -1] / pivot_column[eligible_rows]
             minimum_ratio = float(np.min(ratios))
-            ratio_tolerance = self.tolerance * max(1.0, abs(minimum_ratio))
+            ratio_tolerance = self.feasibility_tolerance * max(
+                1.0,
+                abs(minimum_ratio),
+            )
             tied_rows = eligible_rows[
                 np.abs(ratios - minimum_ratio) <= ratio_tolerance
             ]
@@ -488,7 +531,7 @@ class SimplexOptimizer:
     ) -> tuple[np.ndarray, np.ndarray, SimplexIteration]:
         """Выполнить один симплекс-поворот."""
         pivot_value = tableau[pivot_row, entering_column]
-        if abs(pivot_value) <= self.tolerance:
+        if abs(pivot_value) <= self.optimality_tolerance:
             raise SimplexError("Невозможно выполнить поворот с нулевым ведущим элементом.")
 
         normalized_pivot_row = tableau[pivot_row].copy() / pivot_value
@@ -500,7 +543,7 @@ class SimplexOptimizer:
         tableau[pivot_row] = normalized_pivot_row
         basis[pivot_row] = entering_column
 
-        solution = np.zeros(tableau.shape[1] - 1, dtype=float)
+        solution = np.zeros(tableau.shape[1] - 1, dtype=np.float64)
         solution[basis[basis >= 0]] = tableau[
             np.flatnonzero(basis >= 0), -1
         ]
@@ -529,7 +572,7 @@ class SimplexOptimizer:
         signs: Sequence[str],
     ) -> None:
         """Проверить неотрицательность и все ограничения найденного решения."""
-        if np.any(solution < -self.tolerance):
+        if np.any(solution < -self.feasibility_tolerance):
             raise SimplexError(
                 "Полученное решение нарушает условие неотрицательности переменных."
             )
@@ -537,16 +580,16 @@ class SimplexOptimizer:
         left_hand_side = matrix @ solution
         for row_index, sign in enumerate(signs):
             if sign == "<=" and left_hand_side[row_index] > (
-                bounds[row_index] + self.tolerance
+                bounds[row_index] + self.feasibility_tolerance
             ):
                 raise SimplexError("Полученное решение нарушает ограничение <=.")
             if sign == ">=" and left_hand_side[row_index] < (
-                bounds[row_index] - self.tolerance
+                bounds[row_index] - self.feasibility_tolerance
             ):
                 raise SimplexError("Полученное решение нарушает ограничение >=.")
             if sign == "=" and abs(
                 left_hand_side[row_index] - bounds[row_index]
-            ) > self.tolerance:
+            ) > self.feasibility_tolerance:
                 raise SimplexError("Полученное решение нарушает ограничение равенства.")
 
     def optimize_week(
@@ -591,6 +634,8 @@ class SimplexOptimizer:
                 установленного числа итераций.
         """
         objective = self.build_objective(enterprise, week)
+        if available_inventory is None:
+            available_inventory = enterprise.initial_inventory
         constraints, bounds = self.build_constraints(
             enterprise, week, demand, available_inventory
         )
@@ -618,7 +663,7 @@ class SimplexOptimizer:
                         (demand or {}).get(
                             product.id, product.demand_by_week[week]
                         ),
-                        (available_inventory or {}).get(product.id, 0.0),
+                        available_inventory.get(product.id, 0.0),
                     )
                     * product.unit_price
                     for product in enterprise.products
@@ -702,13 +747,16 @@ class SimplexOptimizer:
         self._validate_enterprise(enterprise, week)
         product_ids = {product.id for product in enterprise.products}
         demand = demand or {}
-        available_inventory = available_inventory or {}
+        if available_inventory is None:
+            available_inventory = enterprise.initial_inventory
         self._validate_product_values(demand, product_ids, "Спрос")
         self._validate_product_values(
             available_inventory, product_ids, "Складские запасы"
         )
 
-        if sum(available_inventory.values()) > enterprise.warehouse.capacity + self.tolerance:
+        if sum(available_inventory.values()) > (
+            enterprise.warehouse.capacity + self.feasibility_tolerance
+        ):
             raise InvalidLinearProgramError(
                 "Суммарные складские запасы превышают вместимость склада."
             )
@@ -761,7 +809,7 @@ class SimplexOptimizer:
                 либо ``NaN``.
         """
         try:
-            vector = np.asarray(values, dtype=float)
+            vector = np.asarray(values, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise InvalidLinearProgramError(f"{name} должны быть числовыми.") from error
         if vector.ndim != 1 or not np.all(np.isfinite(vector)):
@@ -788,6 +836,14 @@ class SimplexOptimizer:
             InvalidLinearProgramError: Если обнаружено некорректное значение
                 или несогласованность в данных предприятия.
         """
+        if not isinstance(enterprise, Enterprise):
+            raise InvalidLinearProgramError(
+                "enterprise должен быть экземпляром Enterprise."
+            )
+        try:
+            validate_enterprise_precision(enterprise)
+        except ValueError as error:
+            raise InvalidLinearProgramError(str(error)) from error
         if not isinstance(week, int) or isinstance(week, bool):
             raise InvalidLinearProgramError("Номер недели должен быть целым числом.")
         if not 0 <= week < enterprise.planning_horizon:
@@ -899,7 +955,8 @@ class SimplexOptimizer:
                 f"{name}: неизвестные идентификаторы продукции "
                 f"{sorted(unknown_ids)}."
             )
-        if any(not isfinite(value) or value < 0 for value in values.values()):
-            raise InvalidLinearProgramError(
-                f"{name} должны быть неотрицательными конечными числами."
-            )
+        for value in values.values():
+            try:
+                validate_integer_quantity(value, name)
+            except ValueError as error:
+                raise InvalidLinearProgramError(str(error)) from error

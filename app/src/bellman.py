@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from functools import lru_cache
 from math import isfinite
 from time import perf_counter
+from typing import NamedTuple
 
 if __package__:
     from .models import (
@@ -12,11 +13,43 @@ if __package__:
         ProductionBatch,
         WeeklyProductionPlan,
     )
+    from .numeric import (
+        FEASIBILITY_TOLERANCE,
+        OBJECTIVE_TOLERANCE,
+        validate_enterprise_precision,
+        validate_integer_quantity,
+        validate_decimal_places,
+    )
 else:
     from models import Enterprise, OptimizationResult, ProductionBatch, WeeklyProductionPlan
+    from numeric import (
+        FEASIBILITY_TOLERANCE,
+        OBJECTIVE_TOLERANCE,
+        validate_enterprise_precision,
+        validate_integer_quantity,
+        validate_decimal_places,
+    )
 
 
 StateKey = tuple[int, tuple[float, ...], str | None]
+
+
+class TransitionDetails(NamedTuple):
+    next_inventory: dict[str, float]
+    sales: dict[str, float]
+    revenue: float
+    production_cost: float
+    setup_cost: float
+    holding_cost: float
+    last_product_id: str | None
+
+    @property
+    def total_cost(self) -> float:
+        return self.production_cost + self.setup_cost + self.holding_cost
+
+    @property
+    def profit(self) -> float:
+        return self.revenue - self.total_cost
 
 
 class DynamicProgrammingOptimizer:
@@ -30,10 +63,21 @@ class DynamicProgrammingOptimizer:
     def __init__(
         self,
         holding_costs: Mapping[str, float] | None = None,
+        *,
+        feasibility_tolerance: float = FEASIBILITY_TOLERANCE,
+        objective_tolerance: float = OBJECTIVE_TOLERANCE,
     ) -> None:
-        if holding_costs is None:
-            holding_costs = {}
-        self._holding_costs = dict(holding_costs)
+        if holding_costs is not None and not isinstance(holding_costs, Mapping):
+            raise ValueError("Затраты на хранение должны быть отображением.")
+        if not self._valid_tolerance(feasibility_tolerance) or not self._valid_tolerance(
+            objective_tolerance
+        ):
+            raise ValueError("Точности должны быть положительными конечными числами.")
+        self._holding_costs = (
+            None if holding_costs is None else dict(holding_costs)
+        )
+        self.feasibility_tolerance = float(feasibility_tolerance)
+        self.objective_tolerance = float(objective_tolerance)
         if any(
             not isinstance(product_id, str)
             or not product_id
@@ -41,11 +85,17 @@ class DynamicProgrammingOptimizer:
             or not isinstance(cost, (int, float))
             or not isfinite(cost)
             or cost < 0
-            for product_id, cost in self._holding_costs.items()
+            for product_id, cost in (self._holding_costs or {}).items()
         ):
             raise ValueError(
                 "Затраты на хранение должны быть конечными "
                 "неотрицательными числами по продуктам."
+            )
+        for product_id, cost in (self._holding_costs or {}).items():
+            validate_decimal_places(
+                cost,
+                2,
+                f"Стоимость хранения продукта {product_id}",
             )
         self.value_function: dict[StateKey, float] = {}
         self.optimal_actions: dict[StateKey, WeeklyProductionPlan] = {}
@@ -77,10 +127,18 @@ class DynamicProgrammingOptimizer:
                 "Число наборов недельных планов должно совпадать "
                 "с горизонтом планирования."
             )
-        if set(self._holding_costs) - set(product_ids):
+        holding_costs = self._holding_costs_for(enterprise)
+        if set(holding_costs) - set(product_ids):
             raise ValueError("Затраты на хранение заданы для неизвестной продукции.")
         if initial_inventory is None:
-            initial_inventory = {}
+            initial_inventory = enterprise.initial_inventory
+        if not isinstance(initial_inventory, Mapping):
+            raise ValueError("Начальные запасы должны быть отображением product_id -> quantity.")
+        for product_id, quantity in initial_inventory.items():
+            validate_integer_quantity(
+                quantity,
+                f"Начальный запас продукта {product_id}",
+            )
         inventory = self._normalize_inventory(
             enterprise, initial_inventory, product_ids
         )
@@ -113,23 +171,25 @@ class DynamicProgrammingOptimizer:
                 )
                 if transition is None:
                     continue
-                next_stock, stage_value, _stage_cost, next_last_product = transition
+                next_stock = transition.next_inventory
                 next_stock_tuple = tuple(next_stock[product_id] for product_id in product_ids)
                 future_value = bellman(
                     week + 1,
                     next_stock_tuple,
-                    next_last_product,
+                    transition.last_product_id,
                 )
                 if future_value is None:
                     continue
-                total_value = stage_value + future_value
-                if best_value is None or total_value > best_value:
+                total_value = transition.profit + future_value
+                if best_value is None or total_value > (
+                    best_value + self.objective_tolerance
+                ):
                     best_value = total_value
                     best_action = self._result_plan(
                         enterprise,
                         week,
                         action,
-                        stage_value,
+                        transition,
                     )
 
             if best_value is None or best_action is None:
@@ -169,10 +229,11 @@ class DynamicProgrammingOptimizer:
             )
             if transition is None:
                 raise RuntimeError("Восстановленное действие оказалось недопустимым.")
-            stock, stage_value, stage_cost, last_product_id = transition
-            total_cost += stage_cost
+            stock = transition.next_inventory
+            last_product_id = transition.last_product_id
+            total_cost += transition.total_cost
             chosen_plans.append(
-                self._result_plan(enterprise, week, action, stage_value)
+                self._result_plan(enterprise, week, action, transition)
             )
             chosen_batch_sequence = chosen_plans[-1].batch_sequence
             if chosen_batch_sequence is None:
@@ -182,6 +243,14 @@ class DynamicProgrammingOptimizer:
                 inventories[product.id].append(stock[product.id])
 
         self.elapsed_seconds = perf_counter() - started_at
+        total_sales = {
+            product_id: sum(plan.sales.get(product_id, 0.0) for plan in chosen_plans)
+            for product_id in product_ids
+        }
+        total_revenue = sum(plan.revenue for plan in chosen_plans)
+        total_production_cost = sum(plan.production_cost for plan in chosen_plans)
+        total_setup_cost = sum(plan.setup_cost for plan in chosen_plans)
+        total_holding_cost = sum(plan.holding_cost for plan in chosen_plans)
         return OptimizationResult(
             weekly_plans=chosen_plans,
             batch_sequence=batch_sequence,
@@ -190,6 +259,11 @@ class DynamicProgrammingOptimizer:
             total_cost=total_cost,
             elapsed_seconds=self.elapsed_seconds,
             iterations=self.states_evaluated,
+            total_sales=total_sales,
+            total_revenue=total_revenue,
+            total_production_cost=total_production_cost,
+            total_setup_cost=total_setup_cost,
+            total_holding_cost=total_holding_cost,
         )
 
     def calculate_transition(
@@ -206,6 +280,24 @@ class DynamicProgrammingOptimizer:
         ``last_product_id`` позволяет учесть стоимость переналадки через
         границу недель.
         """
+        transition = self.calculate_transition_details(
+            enterprise,
+            week,
+            inventory,
+            plan,
+            last_product_id,
+        )
+        return transition.next_inventory, transition.profit
+
+    def calculate_transition_details(
+        self,
+        enterprise: Enterprise,
+        week: int,
+        inventory: Mapping[str, float],
+        plan: WeeklyProductionPlan,
+        last_product_id: str | None = None,
+    ) -> TransitionDetails:
+        """Рассчитать запасы, продажи, прибыль и разбивку затрат за неделю."""
         product_ids = self._validate_enterprise(enterprise)
         stock = self._normalize_inventory(enterprise, inventory, product_ids)
         self._validate_plan_shape(enterprise, week, plan, product_ids)
@@ -218,8 +310,7 @@ class DynamicProgrammingOptimizer:
         )
         if transition is None:
             raise ValueError("Производственный план недопустим для данного состояния.")
-        next_inventory, value, _cost, _last_product = transition
-        return next_inventory, value
+        return transition
 
     def is_state_feasible(
         self,
@@ -232,7 +323,10 @@ class DynamicProgrammingOptimizer:
             stock = self._normalize_inventory(enterprise, inventory, product_ids)
         except (TypeError, ValueError):
             return False
-        return sum(stock.values()) <= enterprise.warehouse.capacity
+        return (
+            sum(stock.values())
+            <= enterprise.warehouse.capacity + self.feasibility_tolerance
+        )
 
     def _transition_details(
         self,
@@ -241,7 +335,7 @@ class DynamicProgrammingOptimizer:
         inventory: Mapping[str, float],
         plan: WeeklyProductionPlan,
         last_product_id: str | None,
-    ) -> tuple[dict[str, float], float, float, str | None] | None:
+    ) -> TransitionDetails | None:
         product_ids = [product.id for product in enterprise.products]
         if week < 0 or week >= enterprise.planning_horizon:
             raise ValueError("Номер недели выходит за горизонт планирования.")
@@ -260,27 +354,32 @@ class DynamicProgrammingOptimizer:
             for resource in enterprise.resources
         }
         if any(
-            resource_usage[resource.id] > resource.weekly_capacity + 1e-9
+            resource_usage[resource.id]
+            > resource.weekly_capacity + self.feasibility_tolerance
             for resource in enterprise.resources
         ):
             return None
         if enterprise.equipment and sum(quantities.values()) > sum(
             equipment.weekly_capacity for equipment in enterprise.equipment
-        ) + 1e-9:
+        ) + self.feasibility_tolerance:
             return None
 
         next_inventory: dict[str, float] = {}
+        sales: dict[str, float] = {}
         revenue = 0.0
         production_cost = 0.0
         for product in enterprise.products:
             produced_good = quantities[product.id] * (1.0 - product.defect_rate)
             available = inventory[product.id] + produced_good
             sold = min(available, product.demand_by_week[week])
+            sales[product.id] = sold
             next_inventory[product.id] = max(0.0, available - sold)
             revenue += sold * product.unit_price
             production_cost += quantities[product.id] * product.unit_cost
 
-        if sum(next_inventory.values()) > enterprise.warehouse.capacity + 1e-9:
+        if sum(next_inventory.values()) > (
+            enterprise.warehouse.capacity + self.feasibility_tolerance
+        ):
             return None
 
         ordered_product_ids = self._ordered_product_ids(
@@ -301,14 +400,17 @@ class DynamicProgrammingOptimizer:
             previous_product = product_id
 
         holding_cost = sum(
-            next_inventory[product_id] * float(self._holding_costs.get(product_id, 0.0))
+            next_inventory[product_id]
+            * float(self._holding_costs_for(enterprise).get(product_id, 0.0))
             for product_id in product_ids
         )
-        total_cost = production_cost + setup_cost + holding_cost
-        return (
+        return TransitionDetails(
             next_inventory,
-            revenue - total_cost,
-            total_cost,
+            sales,
+            revenue,
+            production_cost,
+            setup_cost,
+            holding_cost,
             previous_product,
         )
 
@@ -343,7 +445,8 @@ class DynamicProgrammingOptimizer:
             ordered_product_ids.append(batch.product_id)
 
         if any(
-            abs(batch_quantities[product_id] - quantities[product_id]) > 1e-9
+            abs(batch_quantities[product_id] - quantities[product_id])
+            > self.feasibility_tolerance
             for product_id in product_ids
         ):
             raise ValueError(
@@ -357,7 +460,7 @@ class DynamicProgrammingOptimizer:
         enterprise: Enterprise,
         week: int,
         action: WeeklyProductionPlan,
-        profit: float,
+        transition: TransitionDetails,
     ) -> WeeklyProductionPlan:
         quantities = {
             product.id: float(action.quantities.get(product.id, 0.0))
@@ -380,17 +483,46 @@ class DynamicProgrammingOptimizer:
                 if (quantity := quantities[product.id]) > 0
             ]
         )
+        total_equipment_capacity = sum(
+            equipment.weekly_capacity for equipment in enterprise.equipment
+        )
+        equipment_utilization_percent = (
+            100.0 * sum(quantities.values()) / total_equipment_capacity
+            if total_equipment_capacity > 0
+            else 0.0
+        )
         return WeeklyProductionPlan(
             week=week,
             quantities=quantities,
             resource_usage=resource_usage,
-            profit=profit,
+            profit=transition.profit,
             batch_sequence=batch_sequence,
+            sales=transition.sales.copy(),
+            revenue=transition.revenue,
+            production_cost=transition.production_cost,
+            setup_cost=transition.setup_cost,
+            holding_cost=transition.holding_cost,
+            equipment_utilization_percent=equipment_utilization_percent,
+            defect_rates={
+                product.id: product.defect_rate for product in enterprise.products
+            },
         )
 
     def _validate_enterprise(self, enterprise: Enterprise) -> list[str]:
         if not isinstance(enterprise, Enterprise):
             raise ValueError("enterprise должен быть экземпляром Enterprise.")
+        validate_enterprise_precision(enterprise)
+        product_id_set = {product.id for product in enterprise.products}
+        if any(
+            not isinstance(product_id, str)
+            or product_id not in product_id_set
+            or isinstance(cost, bool)
+            or not isinstance(cost, (int, float))
+            or not isfinite(cost)
+            or cost < 0
+            for product_id, cost in self._holding_costs_for(enterprise).items()
+        ):
+            raise ValueError("Затраты на хранение содержат некорректные данные.")
         if (
             not isinstance(enterprise.planning_horizon, int)
             or isinstance(enterprise.planning_horizon, bool)
@@ -474,6 +606,20 @@ class DynamicProgrammingOptimizer:
                 raise ValueError(f"Для продукта {product.id} заданы неизвестные ресурсы.")
         return product_ids
 
+    def _holding_costs_for(self, enterprise: Enterprise) -> Mapping[str, float]:
+        if self._holding_costs is not None:
+            return self._holding_costs
+        return enterprise.holding_costs
+
+    @staticmethod
+    def _valid_tolerance(value: object) -> bool:
+        return (
+            not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and isfinite(value)
+            and value > 0
+        )
+
     def _normalize_inventory(
         self,
         enterprise: Enterprise,
@@ -496,7 +642,9 @@ class DynamicProgrammingOptimizer:
             ):
                 raise ValueError("Запасы должны быть конечными неотрицательными числами.")
             stock[product_id] = float(quantity)
-        if sum(stock.values()) > enterprise.warehouse.capacity + 1e-9:
+        if sum(stock.values()) > (
+            enterprise.warehouse.capacity + self.feasibility_tolerance
+        ):
             raise ValueError("Начальные запасы превышают вместимость склада.")
         return stock
 

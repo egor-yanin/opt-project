@@ -14,6 +14,7 @@ if __package__:
         ProductionBatch,
         WeeklyProductionPlan,
     )
+    from .numeric import FEASIBILITY_TOLERANCE, OBJECTIVE_TOLERANCE
     from .simplex import SimplexOptimizer
 else:
     from bellman import DynamicProgrammingOptimizer
@@ -24,6 +25,7 @@ else:
         ProductionBatch,
         WeeklyProductionPlan,
     )
+    from numeric import FEASIBILITY_TOLERANCE, OBJECTIVE_TOLERANCE
     from simplex import SimplexOptimizer
 
 
@@ -41,7 +43,9 @@ class ProductionOptimizer:
             GeneticAlgorithmConfig,
         ):
             raise TypeError("genetic_config должен быть GeneticAlgorithmConfig.")
-        self._holding_costs = dict(holding_costs or {})
+        self._holding_costs = (
+            None if holding_costs is None else dict(holding_costs)
+        )
         self._genetic_config = genetic_config or GeneticAlgorithmConfig(
             population_size=30,
             generations=50,
@@ -76,14 +80,19 @@ class ProductionOptimizer:
             or enterprise.planning_horizon <= 0
         ):
             raise ValueError("Горизонт планирования должен быть положительным целым числом.")
-        initial_inventory = dict(initial_inventory or {})
+        if initial_inventory is None:
+            initial_inventory = dict(enterprise.initial_inventory)
+        elif not isinstance(initial_inventory, dict):
+            raise ValueError("Начальные запасы должны быть словарём product_id -> quantity.")
+        else:
+            initial_inventory = dict(initial_inventory)
         weekly_candidates: list[list[WeeklyProductionPlan]] = []
 
         for week in range(enterprise.planning_horizon):
             simplex_plan = self._simplex.optimize_week(
                 enterprise,
                 week,
-                available_inventory=initial_inventory if week == 0 else None,
+                available_inventory=initial_inventory if week == 0 else {},
             )
             batches = [
                 ProductionBatch(product_id=product_id, quantity=float(quantity))
@@ -114,7 +123,11 @@ class ProductionOptimizer:
                 candidates.append(zero_plan)
             weekly_candidates.append(candidates)
 
-        bellman = DynamicProgrammingOptimizer(holding_costs=self._holding_costs)
+        bellman = DynamicProgrammingOptimizer(
+            holding_costs=self._holding_costs,
+            feasibility_tolerance=FEASIBILITY_TOLERANCE,
+            objective_tolerance=OBJECTIVE_TOLERANCE,
+        )
         result = bellman.optimize(
             enterprise,
             weekly_candidates,
@@ -130,7 +143,12 @@ class ProductionOptimizer:
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("w", encoding="utf-8") as output_file:
-            json.dump(asdict(result), output_file, ensure_ascii=False, indent=2)
+            json.dump(
+                self._format_result_for_export(result),
+                output_file,
+                ensure_ascii=False,
+                indent=2,
+            )
             output_file.write("\n")
 
     def _validate_result(
@@ -179,42 +197,97 @@ class ProductionOptimizer:
                 for resource_id, usage in expected_resource_usage.items()
             ):
                 raise RuntimeError("Расход ресурсов в итоговом плане не согласован.")
+            total_equipment_capacity = sum(
+                equipment.weekly_capacity for equipment in enterprise.equipment
+            )
+            expected_utilization = (
+                100.0
+                * sum(plan.quantities.values())
+                / total_equipment_capacity
+                if total_equipment_capacity > 0
+                else 0.0
+            )
+            expected_defect_rates = {
+                product.id: product.defect_rate for product in enterprise.products
+            }
+            if not self._close(
+                plan.equipment_utilization_percent,
+                expected_utilization,
+            ) or plan.defect_rates != expected_defect_rates:
+                raise RuntimeError("Показатели брака/загрузки оборудования не согласованы.")
 
-            next_stock, stage_profit = bellman.calculate_transition(
+            transition = bellman.calculate_transition_details(
                 enterprise,
                 week,
                 stock,
                 plan,
                 last_product_id=last_product_id,
             )
-            if not self._close(plan.profit, stage_profit):
+            if not self._close(plan.profit, transition.profit):
                 raise RuntimeError("Прибыль недельного плана не согласована.")
-            stage_revenue = 0.0
+            if not self._close(plan.revenue, transition.revenue):
+                raise RuntimeError("Выручка недельного плана не согласована.")
+            if not self._close(
+                plan.production_cost,
+                transition.production_cost,
+            ) or not self._close(plan.setup_cost, transition.setup_cost) or not self._close(
+                plan.holding_cost,
+                transition.holding_cost,
+            ):
+                raise RuntimeError("Разбивка затрат недельного плана не согласована.")
+            if set(plan.sales) != expected_product_ids:
+                raise RuntimeError("Продажи недельного плана заданы некорректно.")
             for product in enterprise.products:
                 actual_inventory = result.inventories[product.id][week]
-                if not self._close(actual_inventory, next_stock[product.id]):
+                if not self._close(
+                    actual_inventory,
+                    transition.next_inventory[product.id],
+                ):
                     raise RuntimeError("Запасы в итоговом плане не согласованы.")
-                produced_good = plan.quantities.get(product.id, 0.0) * (
-                    1.0 - product.defect_rate
-                )
-                sold = min(
-                    stock[product.id] + produced_good,
-                    product.demand_by_week[week],
-                )
-                stage_revenue += sold * product.unit_price
-            total_profit += stage_profit
-            total_cost += stage_revenue - stage_profit
+                if not self._close(plan.sales[product.id], transition.sales[product.id]):
+                    raise RuntimeError("Объём продаж недельного плана не согласован.")
+            total_profit += transition.profit
+            total_cost += transition.total_cost
             expected_batches.extend(plan.batch_sequence)
             if plan.batch_sequence:
                 last_product_id = plan.batch_sequence[-1].product_id
-            stock = next_stock
+            stock = transition.next_inventory
 
         if result.batch_sequence != expected_batches:
             raise RuntimeError("Общая последовательность партий не согласована.")
+        expected_sales = {
+            product_id: sum(plan.sales[product_id] for plan in result.weekly_plans)
+            for product_id in expected_product_ids
+        }
+        if any(
+            not self._close(result.total_sales.get(product_id, 0.0), sales)
+            for product_id, sales in expected_sales.items()
+        ):
+            raise RuntimeError("Суммарные продажи не совпадают с недельными планами.")
         if not self._close(result.total_profit, total_profit):
             raise RuntimeError("Суммарная прибыль не совпадает с недельными планами.")
         if not self._close(result.total_cost, total_cost):
             raise RuntimeError("Суммарные затраты не совпадают с недельными планами.")
+        for result_cost, expected_cost in (
+            (
+                result.total_production_cost,
+                sum(plan.production_cost for plan in result.weekly_plans),
+            ),
+            (
+                result.total_setup_cost,
+                sum(plan.setup_cost for plan in result.weekly_plans),
+            ),
+            (
+                result.total_holding_cost,
+                sum(plan.holding_cost for plan in result.weekly_plans),
+            ),
+            (
+                result.total_revenue,
+                sum(plan.revenue for plan in result.weekly_plans),
+            ),
+        ):
+            if not self._close(result_cost, expected_cost):
+                raise RuntimeError("Итоговые показатели затрат/доходов не согласованы.")
         if not isfinite(result.elapsed_seconds) or result.elapsed_seconds < 0:
             raise RuntimeError("Время выполнения в итоговом результате некорректно.")
 
@@ -247,4 +320,63 @@ class ProductionOptimizer:
 
     @staticmethod
     def _close(first: float, second: float) -> bool:
-        return isclose(first, second, rel_tol=1e-8, abs_tol=1e-8)
+        return isclose(first, second, rel_tol=OBJECTIVE_TOLERANCE, abs_tol=OBJECTIVE_TOLERANCE)
+
+    @staticmethod
+    def _format_result_for_export(result: OptimizationResult) -> dict[str, object]:
+        """Round only the exported copy; in-memory optimization values stay exact."""
+        payload = asdict(result)
+        for plan in payload["weekly_plans"]:
+            plan["quantities"] = {
+                product_id: round(quantity)
+                for product_id, quantity in plan["quantities"].items()
+            }
+            plan["sales"] = {
+                product_id: round(quantity)
+                for product_id, quantity in plan["sales"].items()
+            }
+            plan["resource_usage"] = {
+                resource_id: round(quantity, 2)
+                for resource_id, quantity in plan["resource_usage"].items()
+            }
+            plan["equipment_utilization_percent"] = round(
+                plan["equipment_utilization_percent"],
+                2,
+            )
+            plan["defect_rates"] = {
+                product_id: round(rate, 2)
+                for product_id, rate in plan["defect_rates"].items()
+            }
+            for field_name in (
+                "profit",
+                "revenue",
+                "production_cost",
+                "setup_cost",
+                "holding_cost",
+            ):
+                plan[field_name] = round(plan[field_name], 2)
+            plan["batch_count"] = len(plan["batch_sequence"] or [])
+            for batch in plan["batch_sequence"] or []:
+                batch["quantity"] = round(batch["quantity"])
+
+        for batch in payload["batch_sequence"]:
+            batch["quantity"] = round(batch["quantity"])
+        payload["inventories"] = {
+            product_id: [round(quantity) for quantity in quantities]
+            for product_id, quantities in payload["inventories"].items()
+        }
+        payload["total_sales"] = {
+            product_id: round(quantity)
+            for product_id, quantity in payload["total_sales"].items()
+        }
+        for field_name in (
+            "total_profit",
+            "total_cost",
+            "elapsed_seconds",
+            "total_revenue",
+            "total_production_cost",
+            "total_setup_cost",
+            "total_holding_cost",
+        ):
+            payload[field_name] = round(payload[field_name], 2)
+        return payload

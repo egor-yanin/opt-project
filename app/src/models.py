@@ -1,6 +1,6 @@
 """Модели предметной области для планирования и оптимизации производства."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -51,6 +51,8 @@ class Enterprise:
     equipment: list[Equipment]
     warehouse: Warehouse
     planning_horizon: int = 12
+    holding_costs: dict[str, float] = field(default_factory=dict)
+    initial_inventory: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -70,6 +72,13 @@ class WeeklyProductionPlan:
     resource_usage: dict[str, float]
     profit: float
     batch_sequence: list[ProductionBatch] | None = None
+    sales: dict[str, float] = field(default_factory=dict)
+    revenue: float = 0.0
+    production_cost: float = 0.0
+    setup_cost: float = 0.0
+    holding_cost: float = 0.0
+    equipment_utilization_percent: float = 0.0
+    defect_rates: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -83,3 +92,8 @@ class OptimizationResult:
     total_cost: float
     elapsed_seconds: float = 0.0
     iterations: int = 0
+    total_sales: dict[str, float] = field(default_factory=dict)
+    total_revenue: float = 0.0
+    total_production_cost: float = 0.0
+    total_setup_cost: float = 0.0
+    total_holding_cost: float = 0.0

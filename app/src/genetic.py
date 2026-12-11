@@ -2,14 +2,16 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from math import isfinite
+from math import isclose, isfinite
 import random
 from time import perf_counter
 
 if __package__:
     from .models import Enterprise, ProductionBatch
+    from .numeric import OBJECTIVE_TOLERANCE, validate_enterprise_precision
 else:
     from models import Enterprise, ProductionBatch
+    from numeric import OBJECTIVE_TOLERANCE, validate_enterprise_precision
 
 
 @dataclass
@@ -244,7 +246,9 @@ class GeneticAlgorithm:
                 )
                 generation_best_fitness = fitness_scores[generation_best_index]
                 generation_best_sequence = population[generation_best_index].copy()
-                if generation_best_fitness > best_fitness:
+                if generation_best_fitness > (
+                    best_fitness + OBJECTIVE_TOLERANCE
+                ):
                     best_sequence = generation_best_sequence
                     best_fitness = generation_best_fitness
                     stagnation_count = 0
@@ -510,6 +514,7 @@ class GeneticAlgorithm:
         """Проверить продукты предприятия и таблицы переналадки оборудования."""
         if not isinstance(enterprise, Enterprise):
             raise ValueError("enterprise должен быть экземпляром Enterprise.")
+        validate_enterprise_precision(enterprise)
         product_id_values = [product.id for product in enterprise.products]
         if any(
             not isinstance(product_id, str) or not product_id
@@ -576,5 +581,9 @@ class GeneticAlgorithm:
     @staticmethod
     def _fitness_matches(first: float, second: float) -> bool:
         """Сравнить fitness с допуском для погрешности floating-point."""
-        tolerance = 1e-9 * max(1.0, abs(first), abs(second))
-        return abs(first - second) <= tolerance
+        return isclose(
+            first,
+            second,
+            rel_tol=OBJECTIVE_TOLERANCE,
+            abs_tol=OBJECTIVE_TOLERANCE,
+        )

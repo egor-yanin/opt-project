@@ -56,6 +56,7 @@ def test_solve_finds_known_optimum() -> None:
         bounds=[4, 2, 3],
     )
 
+    assert solution.dtype == np.float64
     assert solution == pytest.approx([2, 2])
     assert np.dot([3, 2], solution) == pytest.approx(10)
 
@@ -104,6 +105,16 @@ def test_optimize_week_accounts_for_inventory_and_defects() -> None:
 
     assert plan.quantities["product"] == pytest.approx(7 / 0.8)
     assert plan.resource_usage["labor"] == pytest.approx(7 / 0.8)
+    assert plan.profit == pytest.approx((7 / 0.8) * (10 * 0.8 - 2) + 3 * 10)
+
+
+def test_optimize_week_uses_enterprise_initial_inventory_by_default() -> None:
+    enterprise = create_enterprise()
+    enterprise.initial_inventory = {"product": 3}
+
+    plan = SimplexOptimizer().optimize_week(enterprise, week=0)
+
+    assert plan.quantities["product"] == pytest.approx(7 / 0.8)
     assert plan.profit == pytest.approx((7 / 0.8) * (10 * 0.8 - 2) + 3 * 10)
 
 
