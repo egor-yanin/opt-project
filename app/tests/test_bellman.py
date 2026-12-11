@@ -7,6 +7,7 @@ from app.src.models import (
     Equipment,
     Enterprise,
     Product,
+    ProductionBatch,
     Resource,
     Warehouse,
     WeeklyProductionPlan,
@@ -167,6 +168,33 @@ def test_setup_cost_across_weeks_is_part_of_objective() -> None:
     assert result.weekly_plans[1].quantities == {"A": 0.0, "B": 4.0}
     assert result.total_profit == pytest.approx(52.0)
     assert result.total_cost == pytest.approx(18.0)
+
+
+def test_ordered_batches_drive_setup_costs_and_must_match_plan() -> None:
+    enterprise = create_enterprise()
+    optimizer = DynamicProgrammingOptimizer()
+    ordered_plan = WeeklyProductionPlan(
+        week=0,
+        quantities={"A": 1.0, "B": 1.0},
+        resource_usage={"labor": 2.0},
+        profit=0.0,
+        batch_sequence=[
+            ProductionBatch(product_id="B", quantity=1.0),
+            ProductionBatch(product_id="A", quantity=1.0),
+        ],
+    )
+
+    _, profit = optimizer.calculate_transition(
+        enterprise,
+        0,
+        {},
+        ordered_plan,
+    )
+    assert profit == pytest.approx(4.0)
+
+    ordered_plan.batch_sequence[0].quantity = 2.0
+    with pytest.raises(ValueError, match="совпадать"):
+        optimizer.calculate_transition(enterprise, 0, {}, ordered_plan)
 
 
 def test_optimizer_rejects_invalid_holding_costs() -> None:

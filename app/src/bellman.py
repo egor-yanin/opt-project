@@ -174,12 +174,11 @@ class DynamicProgrammingOptimizer:
             chosen_plans.append(
                 self._result_plan(enterprise, week, action, stage_value)
             )
+            chosen_batch_sequence = chosen_plans[-1].batch_sequence
+            if chosen_batch_sequence is None:
+                raise RuntimeError("Восстановленный план потерял порядок партий.")
+            batch_sequence.extend(chosen_batch_sequence)
             for product in enterprise.products:
-                quantity = float(action.quantities.get(product.id, 0.0))
-                if quantity > 0:
-                    batch_sequence.append(
-                        ProductionBatch(product_id=product.id, quantity=quantity)
-                    )
                 inventories[product.id].append(stock[product.id])
 
         self.elapsed_seconds = perf_counter() - started_at
@@ -284,14 +283,15 @@ class DynamicProgrammingOptimizer:
         if sum(next_inventory.values()) > enterprise.warehouse.capacity + 1e-9:
             return None
 
-        produced_product_ids = [
-            product.id
-            for product in enterprise.products
-            if quantities[product.id] > 0
-        ]
+        ordered_product_ids = self._ordered_product_ids(
+            enterprise,
+            plan,
+            quantities,
+            product_ids,
+        )
         setup_cost = 0.0
         previous_product = last_product_id
-        for product_id in produced_product_ids:
+        for product_id in ordered_product_ids:
             if previous_product is not None and previous_product != product_id:
                 transition_key = (previous_product, product_id)
                 setup_cost += sum(
@@ -312,6 +312,46 @@ class DynamicProgrammingOptimizer:
             previous_product,
         )
 
+    def _ordered_product_ids(
+        self,
+        enterprise: Enterprise,
+        plan: WeeklyProductionPlan,
+        quantities: Mapping[str, float],
+        product_ids: Sequence[str],
+    ) -> list[str]:
+        if plan.batch_sequence is None:
+            return [
+                product.id
+                for product in enterprise.products
+                if quantities[product.id] > 0
+            ]
+
+        batch_quantities = {product_id: 0.0 for product_id in product_ids}
+        ordered_product_ids: list[str] = []
+        for batch in plan.batch_sequence:
+            if (
+                not isinstance(batch, ProductionBatch)
+                or not isinstance(batch.product_id, str)
+                or batch.product_id not in batch_quantities
+                or isinstance(batch.quantity, bool)
+                or not isinstance(batch.quantity, (int, float))
+                or not isfinite(batch.quantity)
+                or batch.quantity <= 0
+            ):
+                raise ValueError("Порядок партий содержит некорректную партию.")
+            batch_quantities[batch.product_id] += float(batch.quantity)
+            ordered_product_ids.append(batch.product_id)
+
+        if any(
+            abs(batch_quantities[product_id] - quantities[product_id]) > 1e-9
+            for product_id in product_ids
+        ):
+            raise ValueError(
+                "Суммарные количества партий должны совпадать "
+                "с объёмами недельного плана."
+            )
+        return ordered_product_ids
+
     @staticmethod
     def _result_plan(
         enterprise: Enterprise,
@@ -331,11 +371,21 @@ class DynamicProgrammingOptimizer:
             )
             for resource in enterprise.resources
         }
+        batch_sequence = (
+            list(action.batch_sequence)
+            if action.batch_sequence is not None
+            else [
+                ProductionBatch(product_id=product.id, quantity=quantity)
+                for product in enterprise.products
+                if (quantity := quantities[product.id]) > 0
+            ]
+        )
         return WeeklyProductionPlan(
             week=week,
             quantities=quantities,
             resource_usage=resource_usage,
             profit=profit,
+            batch_sequence=batch_sequence,
         )
 
     def _validate_enterprise(self, enterprise: Enterprise) -> list[str]:
@@ -479,6 +529,10 @@ class DynamicProgrammingOptimizer:
             raise ValueError(f"План действия должен относиться к неделе {week}.")
         if not isinstance(plan.quantities, Mapping):
             raise ValueError("Объёмы выпуска должны быть отображением product_id -> quantity.")
+        if plan.batch_sequence is not None and not isinstance(
+            plan.batch_sequence, list
+        ):
+            raise ValueError("Порядок партий должен быть списком.")
         unknown_ids = set(plan.quantities) - set(product_ids)
         if unknown_ids:
             raise ValueError(f"План содержит неизвестные продукты: {sorted(unknown_ids)}.")

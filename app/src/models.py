@@ -69,6 +69,7 @@ class WeeklyProductionPlan:
     quantities: dict[str, float]
     resource_usage: dict[str, float]
     profit: float
+    batch_sequence: list[ProductionBatch] | None = None
 
 
 @dataclass
@@ -80,3 +81,5 @@ class OptimizationResult:
     inventories: dict[str, list[float]]
     total_profit: float
     total_cost: float
+    elapsed_seconds: float = 0.0
+    iterations: int = 0
