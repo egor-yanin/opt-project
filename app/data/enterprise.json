@@ -1,0 +1,94 @@
+{
+  "planning_horizon": 12,
+  "products": [
+    {
+      "id": "A",
+      "name": "Стандартный модуль",
+      "unit_price": 120,
+      "unit_cost": 55,
+      "defect_rate": 0.02,
+      "resource_requirements": {
+        "labor": 1.0,
+        "material": 1.2
+      },
+      "demand_by_week": [48, 52, 58, 64, 56, 50, 46, 54, 60, 68, 62, 52]
+    },
+    {
+      "id": "B",
+      "name": "Усиленный модуль",
+      "unit_price": 170,
+      "unit_cost": 80,
+      "defect_rate": 0.04,
+      "resource_requirements": {
+        "labor": 1.4,
+        "material": 1.6
+      },
+      "demand_by_week": [32, 36, 40, 34, 42, 48, 46, 40, 36, 44, 50, 46]
+    },
+    {
+      "id": "C",
+      "name": "Профессиональный модуль",
+      "unit_price": 230,
+      "unit_cost": 115,
+      "defect_rate": 0.03,
+      "resource_requirements": {
+        "labor": 2.0,
+        "material": 2.4
+      },
+      "demand_by_week": [18, 20, 16, 24, 26, 30, 32, 26, 22, 20, 28, 30]
+    }
+  ],
+  "resources": [
+    {
+      "id": "labor",
+      "name": "Рабочее время",
+      "weekly_capacity": 118
+    },
+    {
+      "id": "material",
+      "name": "Основные материалы",
+      "weekly_capacity": 160
+    }
+  ],
+  "equipment": [
+    {
+      "id": "press",
+      "name": "Прессовая линия",
+      "weekly_capacity": 70,
+      "setup_costs": [
+        {"from": "A", "to": "B", "cost": 120},
+        {"from": "A", "to": "C", "cost": 180},
+        {"from": "B", "to": "A", "cost": 100},
+        {"from": "B", "to": "C", "cost": 140},
+        {"from": "C", "to": "A", "cost": 160},
+        {"from": "C", "to": "B", "cost": 130}
+      ]
+    },
+    {
+      "id": "assembly",
+      "name": "Сборочная линия",
+      "weekly_capacity": 55,
+      "setup_costs": [
+        {"from": "A", "to": "B", "cost": 45},
+        {"from": "A", "to": "C", "cost": 70},
+        {"from": "B", "to": "A", "cost": 40},
+        {"from": "B", "to": "C", "cost": 55},
+        {"from": "C", "to": "A", "cost": 65},
+        {"from": "C", "to": "B", "cost": 50}
+      ]
+    }
+  ],
+  "warehouse": {
+    "capacity": 100
+  },
+  "holding_costs": {
+    "A": 0.80,
+    "B": 1.20,
+    "C": 1.80
+  },
+  "initial_inventory": {
+    "A": 50,
+    "B": 30,
+    "C": 10
+  }
+}

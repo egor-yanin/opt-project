@@ -28,6 +28,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=None,
         help="Фиксированное начальное значение для генетического алгоритма.",
     )
+    parser.add_argument(
+        "--plots",
+        default=None,
+        help="Каталог для графиков и числовых CSV-таблиц.",
+    )
     return parser
 
 
@@ -35,12 +40,23 @@ def run_optimization(
     input_path: str,
     seed: int | None = None,
     output_path: str = "optimization_results.json",
+    plots_directory: str | None = None,
 ) -> int:
     """Загрузить исходные данные, выполнить оптимизацию и сохранить результат."""
     enterprise = load_enterprise(input_path)
     optimizer = ProductionOptimizer()
     result = optimizer.optimize(enterprise, seed=seed)
     optimizer.save_results(result, output_path)
+    if plots_directory:
+        if __package__:
+            from .visualization import create_visualization_report
+        else:
+            from visualization import create_visualization_report
+        create_visualization_report(
+            enterprise,
+            result,
+            plots_directory,
+        )
     return 0
 
 
@@ -52,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
             arguments.input,
             seed=arguments.seed,
             output_path=arguments.output,
+            plots_directory=arguments.plots,
         )
     except (OSError, ValueError) as error:
         print(f"Ошибка оптимизации: {error}", file=sys.stderr)

@@ -91,6 +91,8 @@ class GeneticGenerationResult:
     best_sequence: tuple[ProductionBatch, ...]
     population_size: int
     elapsed_seconds: float
+    average_fitness: float | None = None
+    worst_fitness: float | None = None
 
 
 @dataclass(frozen=True)
@@ -262,6 +264,9 @@ class GeneticAlgorithm:
                         best_sequence=tuple(generation_best_sequence),
                         population_size=len(population),
                         elapsed_seconds=perf_counter() - generation_started_at,
+                        average_fitness=sum(fitness_scores)
+                        / len(fitness_scores),
+                        worst_fitness=min(fitness_scores),
                     )
                 )
 
