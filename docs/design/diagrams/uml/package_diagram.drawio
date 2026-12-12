@@ -1,0 +1,26 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="UML Packages">
+    <mxGraphModel dx="1400" dy="800" grid="1" page="1" pageScale="1" pageWidth="1500" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="2" value="&lt;b&gt;main&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="340" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="3" value="&lt;b&gt;data_loader&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="160" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="4" value="&lt;b&gt;models&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="160" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="5" value="&lt;b&gt;optimizer&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="360" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="6" value="&lt;b&gt;simplex&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="340" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="7" value="&lt;b&gt;genetic&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="500" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="8" value="&lt;b&gt;bellman&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="660" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="9" value="&lt;b&gt;numeric&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="820" y="420" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="10" value="&lt;b&gt;visualization&lt;/b&gt;" style="shape=folder;tabWidth=100;tabHeight=30;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="820" y="240" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="20" style="dashed=1;endArrow=open;html=1;" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="21" style="dashed=1;endArrow=open;html=1;" edge="1" source="2" target="5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="22" style="dashed=1;endArrow=open;html=1;" edge="1" source="5" target="6" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="23" style="dashed=1;endArrow=open;html=1;" edge="1" source="5" target="7" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="24" style="dashed=1;endArrow=open;html=1;" edge="1" source="5" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="25" style="dashed=1;endArrow=open;html=1;" edge="1" source="6" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="26" style="dashed=1;endArrow=open;html=1;" edge="1" source="7" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="27" style="dashed=1;endArrow=open;html=1;" edge="1" source="8" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="28" style="dashed=1;endArrow=open;html=1;" edge="1" source="2" target="10" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

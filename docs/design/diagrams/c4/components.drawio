@@ -1,0 +1,25 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="C4 Components">
+    <mxGraphModel dx="1400" dy="800" grid="1" page="1" pageScale="1" pageWidth="1500" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="2" value="[Component] main.py" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="40" y="310" width="200" height="80" as="geometry"/></mxCell>
+        <mxCell id="3" value="[Component] data_loader.py" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="170" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="4" value="[Component] ProductionOptimizer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="300" y="320" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="5" value="[Component] SimplexOptimizer" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="620" y="150" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="6" value="[Component] GeneticAlgorithm" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="620" y="320" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="7" value="[Component] BellmanOptimizer" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="620" y="490" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="8" value="[Component] numeric.py" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="940" y="260" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="9" value="[Component] visualization.py" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="940" y="430" width="220" height="80" as="geometry"/></mxCell>
+        <mxCell id="10" style="endArrow=block;html=1;" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="11" style="endArrow=block;html=1;" edge="1" source="2" target="4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="12" style="endArrow=block;html=1;" edge="1" source="4" target="5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="13" style="endArrow=block;html=1;" edge="1" source="4" target="6" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="14" style="endArrow=block;html=1;" edge="1" source="4" target="7" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="15" style="endArrow=block;html=1;" edge="1" source="5" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="16" style="endArrow=block;html=1;" edge="1" source="6" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="17" style="endArrow=block;html=1;" edge="1" source="7" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="18" style="endArrow=block;html=1;" edge="1" source="2" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

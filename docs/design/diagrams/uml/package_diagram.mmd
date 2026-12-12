@@ -1,0 +1,23 @@
+flowchart LR
+    subgraph app
+        Main[main]
+        Data[data_loader]
+        Models[models]
+        Numeric[numeric]
+        Simplex[simplex]
+        Genetic[genetic]
+        Bellman[bellman]
+        Optimizer[optimizer]
+        Visual[visualization]
+    end
+    Main --> Data
+    Main --> Optimizer
+    Main --> Visual
+    Data --> Models
+    Optimizer --> Models
+    Optimizer --> Simplex
+    Optimizer --> Genetic
+    Optimizer --> Bellman
+    Simplex --> Numeric
+    Genetic --> Numeric
+    Bellman --> Numeric

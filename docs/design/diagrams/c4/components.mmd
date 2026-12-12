@@ -1,0 +1,23 @@
+flowchart TD
+    Main[main.py]
+    Loader[data_loader.py]
+    Models[models.py]
+    Numeric[numeric.py]
+    Optimizer[ProductionOptimizer]
+    Simplex[SimplexOptimizer]
+    GA[GeneticAlgorithm]
+    Bellman[DynamicProgrammingOptimizer]
+    Visual[visualization.py]
+    Export[save_results]
+
+    Main --> Loader
+    Loader --> Models
+    Main --> Optimizer
+    Optimizer --> Simplex
+    Optimizer --> GA
+    Optimizer --> Bellman
+    Simplex --> Numeric
+    GA --> Numeric
+    Bellman --> Numeric
+    Optimizer --> Export
+    Main --> Visual

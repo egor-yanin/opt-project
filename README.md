@@ -255,6 +255,31 @@ python -m pytest app/tests/
 
 - [`docs/design/design-document.md`](docs/design/design-document.md) — замысел, требования, BPMN AS-IS/TO-BE, C4, UML, данные, интерфейсы, качество и риски.
 
+Документы курса «Методы оптимизации»:
+
+- [`docs/01_analysis.md`](docs/01_analysis.md) — анализ задачи и случайных факторов;
+- [`docs/02_formulation.md`](docs/02_formulation.md) — обозначения, целевая функция и ограничения;
+- [`docs/03_solution_scheme.md`](docs/03_solution_scheme.md) — анализ постановки и общая схема;
+- [`docs/04_algorithm.md`](docs/04_algorithm.md) — алгоритмы и блок-схемы;
+- [`docs/05_example.md`](docs/05_example.md) — пример расчёта и проверка;
+- [`docs/06_conclusion.md`](docs/06_conclusion.md) — выводы и ограничения.
+
+Специализированные документы проектирования:
+
+- [`docs/design/requirements.md`](docs/design/requirements.md) — требования и трассируемость;
+- [`docs/design/business_processes.md`](docs/design/business_processes.md) — BPMN AS-IS и TO-BE;
+- [`docs/design/architecture.md`](docs/design/architecture.md) — архитектура C4;
+- [`docs/design/data_and_interfaces.md`](docs/design/data_and_interfaces.md) — данные и CLI-интерфейс;
+- [`docs/design/testing_and_risks.md`](docs/design/testing_and_risks.md) — тестирование и риски;
+- [`docs/design/implementation_plan.md`](docs/design/implementation_plan.md) — план реализации;
+- [`docs/design/glossary.md`](docs/design/glossary.md) — глоссарий и источники.
+
+Исходники и изображения диаграмм расположены в [`docs/design/diagrams/`](docs/design/diagrams/):
+
+- [`bpmn/`](docs/design/diagrams/bpmn/) — AS-IS и TO-BE в Mermaid и Draw.io;
+- [`c4/`](docs/design/diagrams/c4/) — контекст, контейнеры, компоненты и код в Mermaid и Draw.io;
+- [`uml/`](docs/design/diagrams/uml/) — классы, пакеты, последовательность и деятельность в Mermaid и Draw.io.
+
 Форматы входных и выходных данных дополнительно определяются модулями `data_loader.py`, `models.py`, `optimizer.py` и результатами модульных тестов.
 
 ## Связь с проектом по методам оптимизации

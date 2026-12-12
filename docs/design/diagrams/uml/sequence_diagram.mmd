@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor User as Пользователь
+    participant Main as main.py
+    participant Loader as data_loader
+    participant Optimizer as ProductionOptimizer
+    participant Simplex as SimplexOptimizer
+    participant GA as GeneticAlgorithm
+    participant Bellman as DynamicProgrammingOptimizer
+    participant Visual as visualization
+
+    User->>Main: Запуск с JSON, seed и output
+    Main->>Loader: load_enterprise(path)
+    Loader-->>Main: Enterprise
+    Main->>Optimizer: optimize(Enterprise, seed)
+    loop Для каждой недели
+        Optimizer->>Simplex: optimize_week
+        Simplex-->>Optimizer: WeeklyProductionPlan
+        Optimizer->>GA: optimize_batches
+        GA-->>Optimizer: BatchSequence
+    end
+    Optimizer->>Bellman: optimize(candidates)
+    Bellman-->>Optimizer: OptimizationResult
+    Optimizer->>Optimizer: Проверить ограничения
+    Optimizer-->>Main: OptimizationResult
+    Main->>Optimizer: save_results
+    Main->>Visual: create_visualization_report
+    Visual-->>User: JSON, PNG, CSV

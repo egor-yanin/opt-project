@@ -1,0 +1,33 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="UML Activity">
+    <mxGraphModel dx="1400" dy="800" grid="1" page="1" pageScale="1" pageWidth="1500" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="2" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#000000;" vertex="1" parent="1"><mxGeometry x="60" y="100" width="40" height="40" as="geometry"/></mxCell>
+        <mxCell id="3" value="Получить аргументы CLI" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="150" y="85" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="4" value="Данные допустимы?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="70" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="5" value="Выполнить симплекс" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="680" y="85" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="6" value="Упорядочить партии ГА" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="960" y="85" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="7" value="Выполнить Беллман" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="960" y="260" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="8" value="Результат допустим?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="680" y="245" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="9" value="Сохранить JSON" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="260" width="180" height="70" as="geometry"/></mxCell>
+        <mxCell id="10" value="Задан --plots?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="180" y="245" width="170" height="100" as="geometry"/></mxCell>
+        <mxCell id="11" value="Сохранить PNG и CSV" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="150" y="430" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="12" value="Вывести ошибку / код 2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="430" y="430" width="220" height="70" as="geometry"/></mxCell>
+        <mxCell id="13" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#000000;" vertex="1" parent="1"><mxGeometry x="720" y="440" width="40" height="40" as="geometry"/></mxCell>
+        <mxCell id="20" style="endArrow=block;html=1;" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="21" style="endArrow=block;html=1;" edge="1" source="3" target="4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="22" value="Да" style="endArrow=block;html=1;" edge="1" source="4" target="5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="23" style="endArrow=block;html=1;" edge="1" source="5" target="6" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="24" style="endArrow=block;html=1;" edge="1" source="6" target="7" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="25" style="endArrow=block;html=1;" edge="1" source="7" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="26" value="Да" style="endArrow=block;html=1;" edge="1" source="8" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="27" style="endArrow=block;html=1;" edge="1" source="9" target="10" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="28" value="Да" style="endArrow=block;html=1;" edge="1" source="10" target="11" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="29" value="Нет" style="endArrow=block;html=1;" edge="1" source="4" target="12" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="30" value="Нет" style="endArrow=block;html=1;" edge="1" source="8" target="12" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="31" style="endArrow=block;html=1;" edge="1" source="11" target="13" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="32" value="Нет" style="endArrow=block;html=1;" edge="1" source="10" target="13" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

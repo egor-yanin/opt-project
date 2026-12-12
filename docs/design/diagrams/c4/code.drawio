@@ -1,0 +1,15 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="C4 Code">
+    <mxGraphModel dx="1400" dy="800" grid="1" page="1" pageScale="1" pageWidth="1500" pageHeight="900">
+      <root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="2" value="&lt;b&gt;ProductionOptimizer&lt;/b&gt;&#xa;+ optimize()&#xa;+ save_results()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="560" y="100" width="300" height="140" as="geometry"/></mxCell>
+        <mxCell id="3" value="&lt;b&gt;SimplexOptimizer&lt;/b&gt;&#xa;+ solve()&#xa;+ optimize_week()" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="100" y="400" width="280" height="140" as="geometry"/></mxCell>
+        <mxCell id="4" value="&lt;b&gt;GeneticAlgorithm&lt;/b&gt;&#xa;+ optimize()&#xa;+ optimize_result()" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="570" y="400" width="280" height="140" as="geometry"/></mxCell>
+        <mxCell id="5" value="&lt;b&gt;DynamicProgrammingOptimizer&lt;/b&gt;&#xa;+ optimize()" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="1040" y="400" width="320" height="140" as="geometry"/></mxCell>
+        <mxCell id="10" style="endArrow=open;html=1;" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="11" style="endArrow=open;html=1;" edge="1" source="2" target="4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="12" style="endArrow=open;html=1;" edge="1" source="2" target="5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

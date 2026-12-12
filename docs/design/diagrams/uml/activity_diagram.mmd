@@ -1,0 +1,19 @@
+flowchart TD
+    Start([Начало]) --> Input[/Получить аргументы CLI/]
+    Input --> Load[/Прочитать JSON/]
+    Load --> Validate{Данные допустимы?}
+    Validate -->|Нет| Error[/Вывести ошибку/]
+    Error --> EndError([Код 2])
+    Validate -->|Да| Loop{Есть следующая неделя?}
+    Loop -->|Да| Simplex[Выполнить симплекс]
+    Simplex --> GA[Упорядочить партии]
+    GA --> Candidate[Сформировать кандидатов]
+    Candidate --> Loop
+    Loop -->|Нет| Bellman[Выполнить Беллман]
+    Bellman --> Check{Результат допустим?}
+    Check -->|Нет| Error
+    Check -->|Да| Save[Сохранить JSON]
+    Save --> Plot{Задан --plots?}
+    Plot -->|Да| Visual[Сохранить графики и CSV]
+    Plot -->|Нет| Success([Код 0])
+    Visual --> Success

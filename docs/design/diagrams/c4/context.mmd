@@ -1,0 +1,13 @@
+flowchart LR
+    Planner[Производственный планировщик]
+    Analyst[Аналитик]
+    Manager[Руководитель]
+    System[Оптимизационный решатель]
+    JSON[(JSON-файлы предприятия)]
+    Report[(JSON, PNG, CSV)]
+
+    JSON -->|Описание предприятия| System
+    Planner -->|Запуск расчёта| System
+    Analyst -->|Анализ сценариев| System
+    Manager -->|Просмотр итогов| System
+    System -->|Сохраняет| Report

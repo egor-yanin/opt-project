@@ -1,0 +1,19 @@
+classDiagram
+    class ProductionOptimizer {
+        +optimize(Enterprise, seed) OptimizationResult
+        +save_results(OptimizationResult, path)
+    }
+    class SimplexOptimizer {
+        +solve(objective, constraints, bounds)
+        +optimize_week(Enterprise, week)
+    }
+    class GeneticAlgorithm {
+        +optimize(Enterprise, batches)
+        +optimize_result(Enterprise, batches)
+    }
+    class DynamicProgrammingOptimizer {
+        +optimize(Enterprise, candidates, inventory)
+    }
+    ProductionOptimizer --> SimplexOptimizer
+    ProductionOptimizer --> GeneticAlgorithm
+    ProductionOptimizer --> DynamicProgrammingOptimizer

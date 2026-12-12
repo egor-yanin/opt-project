@@ -1,0 +1,10 @@
+classDiagram
+    Enterprise "1" *-- "*" Product
+    Enterprise "1" *-- "*" Resource
+    Enterprise "1" *-- "*" Equipment
+    Enterprise "1" *-- "1" Warehouse
+    OptimizationResult "1" *-- "*" WeeklyProductionPlan
+    WeeklyProductionPlan "1" *-- "*" ProductionBatch
+    ProductionOptimizer --> SimplexOptimizer
+    ProductionOptimizer --> GeneticAlgorithm
+    ProductionOptimizer --> DynamicProgrammingOptimizer

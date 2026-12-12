@@ -8,6 +8,16 @@
 
 Репозиторий проекта: [egor-yanin/opt-project](https://github.com/egor-yanin/opt-project).
 
+Специализированные документы:
+
+- [Требования и трассируемость](requirements.md)
+- [Бизнес-процессы AS-IS и TO-BE](business_processes.md)
+- [Архитектура C4](architecture.md)
+- [Данные и интерфейсы](data_and_interfaces.md)
+- [Тестирование и риски](testing_and_risks.md)
+- [План реализации](implementation_plan.md)
+- [Глоссарий и источники](glossary.md)
+
 ---
 
 ## 1. Замысел (идея системы)

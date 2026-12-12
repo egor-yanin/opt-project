@@ -1,0 +1,14 @@
+flowchart LR
+    User[Пользователь]
+    CLI[CLI-приложение Python]
+    Core[Ядро расчёта]
+    Input[(enterprise.json)]
+    Output[(optimization_results.json)]
+    Report[(plots/*.png и *.csv)]
+
+    User -->|Shell-команда| CLI
+    Input -->|Чтение| CLI
+    CLI -->|Enterprise| Core
+    Core -->|OptimizationResult| CLI
+    CLI --> Output
+    CLI --> Report
