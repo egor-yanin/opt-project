@@ -7,9 +7,11 @@ import random
 from time import perf_counter
 
 if __package__:
+    from .calculation_journal import CalculationJournal
     from .models import Enterprise, ProductionBatch
     from .numeric import OBJECTIVE_TOLERANCE, validate_enterprise_precision
 else:
+    from calculation_journal import CalculationJournal
     from models import Enterprise, ProductionBatch
     from numeric import OBJECTIVE_TOLERANCE, validate_enterprise_precision
 
@@ -223,6 +225,9 @@ class GeneticAlgorithm:
         self,
         enterprise: Enterprise,
         batches: list[ProductionBatch],
+        *,
+        journal: CalculationJournal | None = None,
+        week: int | None = None,
     ) -> GeneticResult:
         """Найти лучший порядок партий и вернуть метрики поколений.
 
@@ -242,11 +247,21 @@ class GeneticAlgorithm:
         self._validate_sequence(enterprise, batches)
         self._random = random.Random(self.config.seed)
         started_at = perf_counter()
+        if journal is not None:
+            journal.record(
+                "genetic",
+                "search_started",
+                week=week,
+                input_data={
+                    "batches": batches,
+                    "config": self.config,
+                },
+            )
 
         if len(batches) < 2:
             sequence = tuple(batches.copy())
             fitness = self.calculate_fitness(enterprise, list(sequence))
-            return GeneticResult(
+            result = GeneticResult(
                 sequence=sequence,
                 fitness=fitness,
                 generations_executed=0,
@@ -255,6 +270,14 @@ class GeneticAlgorithm:
                 initial_fitness=fitness,
                 history=(),
             )
+            if journal is not None:
+                journal.record(
+                    "genetic",
+                    "search_completed",
+                    week=week,
+                    output_data=result,
+                )
+            return result
 
         population = [batches.copy()]
         while len(population) < self.config.population_size:
@@ -276,6 +299,19 @@ class GeneticAlgorithm:
         history: list[GeneticGenerationResult] = []
         stagnation_count = 0
         stopping_reason = "generations_limit"
+        if journal is not None:
+            journal.record(
+                "genetic",
+                "initial_population_evaluated",
+                week=week,
+                output_data={
+                    "population_size": len(population),
+                    "best_fitness": best_fitness,
+                    "average_fitness": sum(fitness_scores) / len(fitness_scores),
+                    "worst_fitness": min(fitness_scores),
+                    "best_sequence": best_sequence,
+                },
+            )
 
         if self.config.stagnation_limit == 0:
             stopping_reason = "stagnation_limit"
@@ -312,18 +348,24 @@ class GeneticAlgorithm:
                 else:
                     stagnation_count += 1
 
-                history.append(
-                    GeneticGenerationResult(
-                        generation=generation,
-                        best_fitness=generation_best_fitness,
-                        best_sequence=tuple(generation_best_sequence),
-                        population_size=len(population),
-                        elapsed_seconds=perf_counter() - generation_started_at,
-                        average_fitness=sum(fitness_scores)
-                        / len(fitness_scores),
-                        worst_fitness=min(fitness_scores),
-                    )
+                generation_result = GeneticGenerationResult(
+                    generation=generation,
+                    best_fitness=generation_best_fitness,
+                    best_sequence=tuple(generation_best_sequence),
+                    population_size=len(population),
+                    elapsed_seconds=perf_counter() - generation_started_at,
+                    average_fitness=sum(fitness_scores)
+                    / len(fitness_scores),
+                    worst_fitness=min(fitness_scores),
                 )
+                history.append(generation_result)
+                if journal is not None:
+                    journal.record(
+                        "genetic",
+                        "generation_completed",
+                        week=week,
+                        output_data=generation_result,
+                    )
 
                 if (
                     self.config.stagnation_limit is not None
@@ -341,7 +383,7 @@ class GeneticAlgorithm:
                 "fitness лучшей последовательности изменился."
             )
 
-        return GeneticResult(
+        result = GeneticResult(
             sequence=final_sequence,
             fitness=final_fitness,
             generations_executed=len(history),
@@ -350,6 +392,14 @@ class GeneticAlgorithm:
             initial_fitness=initial_fitness,
             history=tuple(history),
         )
+        if journal is not None:
+            journal.record(
+                "genetic",
+                "search_completed",
+                week=week,
+                output_data=result,
+            )
+        return result
 
     def calculate_fitness(
         self,

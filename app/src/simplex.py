@@ -8,6 +8,7 @@ from time import perf_counter
 import numpy as np
 
 if __package__:
+    from .calculation_journal import CalculationJournal
     from .models import Enterprise, WeeklyProductionPlan
     from .numeric import (
         FEASIBILITY_TOLERANCE,
@@ -17,6 +18,7 @@ if __package__:
         validate_integer_quantity,
     )
 else:
+    from calculation_journal import CalculationJournal
     from models import Enterprise, WeeklyProductionPlan
     from numeric import (
         FEASIBILITY_TOLERANCE,
@@ -255,6 +257,9 @@ class SimplexOptimizer:
         constraints: Sequence[Sequence[float]] | np.ndarray,
         bounds: Sequence[float],
         constraint_signs: Sequence[str] | None = None,
+        *,
+        journal: CalculationJournal | None = None,
+        week: int | None = None,
     ) -> SimplexResult:
         """Решить задачу и вернуть решение вместе с журналом итераций.
 
@@ -355,6 +360,19 @@ class SimplexOptimizer:
                     "=": "=",
                 }[normalized_signs[row_index]]
 
+        if journal is not None:
+            journal.record(
+                "simplex",
+                "problem_prepared",
+                week=week,
+                input_data={
+                    "objective": c,
+                    "constraints": normalized_matrix,
+                    "bounds": normalized_bounds,
+                    "constraint_signs": normalized_signs,
+                },
+            )
+
         variable_count = c.size
         constraint_count = normalized_matrix.shape[0]
         if constraint_count == 0:
@@ -363,7 +381,7 @@ class SimplexOptimizer:
                     "Без ограничений целевая функция не ограничена сверху."
                 )
             solution = np.zeros(variable_count, dtype=np.float64)
-            return SimplexResult(
+            result = SimplexResult(
                 solution=solution,
                 objective_value=float(np.dot(c, solution)),
                 iterations=0,
@@ -371,6 +389,8 @@ class SimplexOptimizer:
                 status="optimal",
                 history=(),
             )
+            self._record_journal_result(result, journal, week)
+            return result
 
         extra_columns: list[np.ndarray] = []
         artificial_columns: set[int] = set()
@@ -498,13 +518,49 @@ class SimplexOptimizer:
         )
 
         objective_value = float(np.dot(c, solution))
-        return SimplexResult(
+        result = SimplexResult(
             solution=solution,
             objective_value=objective_value,
             iterations=total_iterations,
             elapsed_seconds=perf_counter() - started_at,
             status="optimal",
             history=tuple(history),
+        )
+        self._record_journal_result(result, journal, week)
+        return result
+
+    @staticmethod
+    def _record_journal_result(
+        result: SimplexResult,
+        journal: CalculationJournal | None,
+        week: int | None,
+    ) -> None:
+        if journal is None:
+            return
+        for iteration in result.history:
+            journal.record(
+                "simplex",
+                "pivot",
+                week=week,
+                input_data={"iteration": iteration.number},
+                output_data={
+                    "entering_variable": iteration.entering_variable,
+                    "leaving_variable": iteration.leaving_variable,
+                    "objective_value": iteration.objective_value,
+                    "tableau": iteration.tableau,
+                },
+            )
+        journal.record(
+            "simplex",
+            "completed",
+            week=week,
+            output_data={
+                "solution": result.solution,
+                "objective_value": result.objective_value,
+                "iterations": result.iterations,
+                "elapsed_seconds": result.elapsed_seconds,
+                "status": result.status,
+            },
         )
 
     def _run_simplex(
@@ -701,6 +757,8 @@ class SimplexOptimizer:
         week: int,
         demand: Mapping[str, float] | None = None,
         available_inventory: Mapping[str, float] | None = None,
+        *,
+        journal: CalculationJournal | None = None,
     ) -> WeeklyProductionPlan:
         """Составить план производства с максимальной прибылью на одну неделю.
 
@@ -742,7 +800,13 @@ class SimplexOptimizer:
         constraints, bounds = self.build_constraints(
             enterprise, week, demand, available_inventory
         )
-        detailed_result = self.solve_result(objective, constraints, bounds)
+        detailed_result = self.solve_result(
+            objective,
+            constraints,
+            bounds,
+            journal=journal,
+            week=week,
+        )
         quantities = detailed_result.solution
         product_ids = [product.id for product in enterprise.products]
         quantity_by_product = dict(zip(product_ids, quantities.tolist()))
@@ -755,7 +819,7 @@ class SimplexOptimizer:
             for resource in enterprise.resources
         }
 
-        return WeeklyProductionPlan(
+        plan = WeeklyProductionPlan(
             week=week,
             quantities=quantity_by_product,
             resource_usage=resource_usage, # type: ignore
@@ -773,6 +837,21 @@ class SimplexOptimizer:
                 )
             ),
         )
+        if journal is not None:
+            journal.record(
+                "simplex",
+                "weekly_plan",
+                week=week,
+                input_data={
+                    "demand": demand or {
+                        product.id: product.demand_by_week[week]
+                        for product in enterprise.products
+                    },
+                    "available_inventory": dict(available_inventory),
+                },
+                output_data=plan,
+            )
+        return plan
 
     def build_objective(self, enterprise: Enterprise, week: int) -> list[float]:
         """Построить коэффициенты целевой функции для недельного выпуска.

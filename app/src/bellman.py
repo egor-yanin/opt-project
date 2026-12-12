@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import NamedTuple
 
 if __package__:
+    from .calculation_journal import CalculationJournal
     from .models import (
         Enterprise,
         OptimizationResult,
@@ -21,6 +22,7 @@ if __package__:
         validate_decimal_places,
     )
 else:
+    from calculation_journal import CalculationJournal
     from models import Enterprise, OptimizationResult, ProductionBatch, WeeklyProductionPlan
     from numeric import (
         FEASIBILITY_TOLERANCE,
@@ -159,6 +161,8 @@ class DynamicProgrammingOptimizer:
         enterprise: Enterprise,
         weekly_candidates: Sequence[Sequence[WeeklyProductionPlan]],
         initial_inventory: Mapping[str, float] | None = None,
+        *,
+        journal: CalculationJournal | None = None,
     ) -> OptimizationResult:
         """Найти оптимальные недельные планы для заданного набора действий.
 
@@ -218,6 +222,17 @@ class DynamicProgrammingOptimizer:
         candidates = self._validate_candidates(
             enterprise, weekly_candidates, product_ids
         )
+        if journal is not None:
+            journal.record(
+                "bellman",
+                "optimization_started",
+                input_data={
+                    "initial_inventory": inventory,
+                    "candidate_counts_by_week": [
+                        len(week_candidates) for week_candidates in candidates
+                    ],
+                },
+            )
 
         @lru_cache(maxsize=None)
         def bellman(
@@ -239,12 +254,37 @@ class DynamicProgrammingOptimizer:
             state_key = (week, stock, last_product_id)
             if week == enterprise.planning_horizon:
                 self.value_function[state_key] = 0.0
+                if journal is not None:
+                    journal.record(
+                        "bellman",
+                        "terminal_state",
+                        week=week,
+                        input_data={
+                            "inventory": dict(zip(product_ids, stock)),
+                            "last_product_id": last_product_id,
+                        },
+                        output_data={"future_profit": 0.0},
+                    )
                 return 0.0
 
             self.states_evaluated += 1
             best_value: float | None = None
             best_action: WeeklyProductionPlan | None = None
             stock_by_id = dict(zip(product_ids, stock))
+            if journal is not None:
+                journal.record(
+                    "bellman",
+                    "state_started",
+                    week=week,
+                    input_data={
+                        "inventory": stock_by_id,
+                        "last_product_id": last_product_id,
+                    },
+                    output_data={
+                        "candidate_count": len(candidates[week]),
+                        "state_number": self.states_evaluated,
+                    },
+                )
             for action in candidates[week]:
                 transition = self._transition_details(
                     enterprise,
@@ -253,6 +293,35 @@ class DynamicProgrammingOptimizer:
                     action,
                     last_product_id,
                 )
+                if journal is not None:
+                    transition_output = None
+                    if transition is not None:
+                        transition_output = {
+                            "feasible": True,
+                            "next_inventory": transition.next_inventory,
+                            "sales": transition.sales,
+                            "revenue": transition.revenue,
+                            "production_cost": transition.production_cost,
+                            "setup_cost": transition.setup_cost,
+                            "holding_cost": transition.holding_cost,
+                            "profit": transition.profit,
+                            "last_product_id": transition.last_product_id,
+                        }
+                    else:
+                        transition_output = {"feasible": False}
+                    journal.record(
+                        "bellman",
+                        "action_evaluated",
+                        week=week,
+                        input_data={
+                            "state": {
+                                "inventory": stock_by_id,
+                                "last_product_id": last_product_id,
+                            },
+                            "action": action,
+                        },
+                        output_data=transition_output,
+                    )
                 if transition is None:
                     continue
                 next_stock = transition.next_inventory
@@ -263,11 +332,23 @@ class DynamicProgrammingOptimizer:
                     transition.last_product_id,
                 )
                 if future_value is None:
+                    if journal is not None:
+                        journal.record(
+                            "bellman",
+                            "candidate_discarded",
+                            week=week,
+                            input_data={"action": action},
+                            output_data={
+                                "immediate_profit": transition.profit,
+                                "reason": "no_feasible_continuation",
+                            },
+                        )
                     continue
                 total_value = transition.profit + future_value
-                if best_value is None or total_value > (
+                is_current_best = best_value is None or total_value > (
                     best_value + self.objective_tolerance
-                ):
+                )
+                if is_current_best:
                     best_value = total_value
                     best_action = self._result_plan(
                         enterprise,
@@ -275,11 +356,54 @@ class DynamicProgrammingOptimizer:
                         action,
                         transition,
                     )
+                if journal is not None:
+                    journal.record(
+                        "bellman",
+                        "candidate_scored",
+                        week=week,
+                        input_data={"action": action},
+                        output_data={
+                            "immediate_profit": transition.profit,
+                            "future_profit": future_value,
+                            "total_profit": total_value,
+                            "selected_as_current_best": is_current_best,
+                        },
+                    )
 
             if best_value is None or best_action is None:
+                if journal is not None:
+                    journal.record(
+                        "bellman",
+                        "state_resolved",
+                        week=week,
+                        input_data={
+                            "inventory": stock_by_id,
+                            "last_product_id": last_product_id,
+                        },
+                        output_data={
+                            "feasible": False,
+                            "future_profit": None,
+                            "selected_action": None,
+                        },
+                    )
                 return None
             self.value_function[state_key] = best_value
             self.optimal_actions[state_key] = best_action
+            if journal is not None:
+                journal.record(
+                    "bellman",
+                    "state_resolved",
+                    week=week,
+                    input_data={
+                        "inventory": stock_by_id,
+                        "last_product_id": last_product_id,
+                    },
+                    output_data={
+                        "feasible": True,
+                        "future_profit": best_value,
+                        "selected_action": best_action,
+                    },
+                )
             return best_value
 
         initial_stock = tuple(inventory[product_id] for product_id in product_ids)
@@ -304,6 +428,7 @@ class DynamicProgrammingOptimizer:
                 last_product_id,
             )
             action = self.optimal_actions[state_key]
+            inventory_before = dict(stock)
             transition = self._transition_details(
                 enterprise,
                 week,
@@ -325,6 +450,22 @@ class DynamicProgrammingOptimizer:
             batch_sequence.extend(chosen_batch_sequence)
             for product in enterprise.products:
                 inventories[product.id].append(stock[product.id])
+            if journal is not None:
+                journal.record(
+                    "bellman",
+                    "action_reconstructed",
+                    week=week,
+                    input_data={
+                        "inventory": inventory_before,
+                        "last_product_id": state_key[2],
+                    },
+                    output_data={
+                        "action": action,
+                        "next_inventory": stock,
+                        "sales": transition.sales,
+                        "profit": transition.profit,
+                    },
+                )
 
         self.elapsed_seconds = perf_counter() - started_at
         total_sales = {
@@ -335,7 +476,7 @@ class DynamicProgrammingOptimizer:
         total_production_cost = sum(plan.production_cost for plan in chosen_plans)
         total_setup_cost = sum(plan.setup_cost for plan in chosen_plans)
         total_holding_cost = sum(plan.holding_cost for plan in chosen_plans)
-        return OptimizationResult(
+        result = OptimizationResult(
             weekly_plans=chosen_plans,
             batch_sequence=batch_sequence,
             inventories=inventories,
@@ -349,6 +490,18 @@ class DynamicProgrammingOptimizer:
             total_setup_cost=total_setup_cost,
             total_holding_cost=total_holding_cost,
         )
+        if journal is not None:
+            journal.record(
+                "bellman",
+                "optimization_completed",
+                output_data={
+                    "total_profit": result.total_profit,
+                    "total_cost": result.total_cost,
+                    "states_evaluated": self.states_evaluated,
+                    "elapsed_seconds": self.elapsed_seconds,
+                },
+            )
+        return result
 
     def calculate_transition(
         self,

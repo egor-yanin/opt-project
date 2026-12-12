@@ -7,6 +7,7 @@ from pathlib import Path
 
 if __package__:
     from .bellman import DynamicProgrammingOptimizer
+    from .calculation_journal import CalculationJournal
     from .genetic import GeneticAlgorithm, GeneticAlgorithmConfig
     from .models import (
         Enterprise,
@@ -18,6 +19,7 @@ if __package__:
     from .simplex import SimplexOptimizer
 else:
     from bellman import DynamicProgrammingOptimizer
+    from calculation_journal import CalculationJournal
     from genetic import GeneticAlgorithm, GeneticAlgorithmConfig
     from models import (
         Enterprise,
@@ -88,6 +90,7 @@ class ProductionOptimizer:
         initial_inventory: dict[str, float] | None = None,
         *,
         seed: int | None = None,
+        journal: CalculationJournal | None = None,
     ) -> OptimizationResult:
         """Выполнить сквозную оптимизацию на всём горизонте предприятия.
 
@@ -135,6 +138,17 @@ class ProductionOptimizer:
             raise ValueError("Начальные запасы должны быть словарём product_id -> quantity.")
         else:
             initial_inventory = dict(initial_inventory)
+        if journal is not None:
+            journal.record(
+                "optimizer",
+                "optimization_started",
+                input_data={
+                    "planning_horizon": enterprise.planning_horizon,
+                    "initial_inventory": initial_inventory,
+                    "seed": seed,
+                    "product_ids": [product.id for product in enterprise.products],
+                },
+            )
         weekly_candidates: list[list[WeeklyProductionPlan]] = []
 
         for week in range(enterprise.planning_horizon):
@@ -142,6 +156,7 @@ class ProductionOptimizer:
                 enterprise,
                 week,
                 available_inventory=initial_inventory if week == 0 else {},
+                journal=journal,
             )
             batches = [
                 ProductionBatch(product_id=product_id, quantity=float(quantity))
@@ -158,7 +173,13 @@ class ProductionOptimizer:
             genetic = GeneticAlgorithm(
                 replace(self._genetic_config, seed=week_seed)
             )
-            simplex_plan.batch_sequence = genetic.optimize(enterprise, batches)
+            genetic_result = genetic.optimize_result(
+                enterprise,
+                batches,
+                journal=journal,
+                week=week,
+            )
+            simplex_plan.batch_sequence = list(genetic_result.sequence)
 
             zero_plan = WeeklyProductionPlan(
                 week=week,
@@ -171,6 +192,13 @@ class ProductionOptimizer:
             if any(quantity > 0 for quantity in simplex_plan.quantities.values()):
                 candidates.append(zero_plan)
             weekly_candidates.append(candidates)
+            if journal is not None:
+                journal.record(
+                    "optimizer",
+                    "weekly_candidates_built",
+                    week=week,
+                    output_data=candidates,
+                )
 
         bellman = DynamicProgrammingOptimizer(
             holding_costs=self._holding_costs,
@@ -181,8 +209,20 @@ class ProductionOptimizer:
             enterprise,
             weekly_candidates,
             initial_inventory=initial_inventory,
+            journal=journal,
         )
         self._validate_result(enterprise, result, initial_inventory, bellman)
+        if journal is not None:
+            journal.record(
+                "optimizer",
+                "result_validated",
+                output_data={
+                    "total_profit": result.total_profit,
+                    "total_cost": result.total_cost,
+                    "weekly_plans": result.weekly_plans,
+                    "inventories": result.inventories,
+                },
+            )
         return result
 
     def save_results(self, result: OptimizationResult, output_path: str) -> None:

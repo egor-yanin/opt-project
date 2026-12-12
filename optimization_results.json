@@ -1,0 +1,675 @@
+{
+  "weekly_plans": [
+    {
+      "week": 0,
+      "quantities": {
+        "A": 0,
+        "B": 2,
+        "C": 8
+      },
+      "resource_usage": {
+        "labor": 19.41,
+        "material": 23.13
+      },
+      "profit": 14043.28,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 8
+        },
+        {
+          "product_id": "B",
+          "quantity": 2
+        }
+      ],
+      "sales": {
+        "A": 48,
+        "B": 32,
+        "C": 18
+      },
+      "revenue": 15340.0,
+      "production_cost": 1115.12,
+      "setup_cost": 180.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 8.26,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    },
+    {
+      "week": 1,
+      "quantities": {
+        "A": 53,
+        "B": 38,
+        "C": 6
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.6
+      },
+      "profit": 6597.35,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 6
+        },
+        {
+          "product_id": "B",
+          "quantity": 38
+        },
+        {
+          "product_id": "A",
+          "quantity": 53
+        }
+      ],
+      "sales": {
+        "A": 52,
+        "B": 36,
+        "C": 6
+      },
+      "revenue": 13747.55,
+      "production_cost": 6633.6,
+      "setup_cost": 515.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 77.42,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 2,
+      "quantities": {
+        "A": 59,
+        "B": 42,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.27
+      },
+      "profit": 6626.07,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 0
+        },
+        {
+          "product_id": "B",
+          "quantity": 42
+        },
+        {
+          "product_id": "A",
+          "quantity": 59
+        }
+      ],
+      "sales": {
+        "A": 58,
+        "B": 40,
+        "C": 0
+      },
+      "revenue": 13813.88,
+      "production_cost": 6616.21,
+      "setup_cost": 570.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 80.87,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 3,
+      "quantities": {
+        "A": 65,
+        "B": 35,
+        "C": 2
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.77
+      },
+      "profit": 6631.35,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 2
+        },
+        {
+          "product_id": "B",
+          "quantity": 35
+        },
+        {
+          "product_id": "A",
+          "quantity": 65
+        }
+      ],
+      "sales": {
+        "A": 64,
+        "B": 34,
+        "C": 2
+      },
+      "revenue": 13806.98,
+      "production_cost": 6604.03,
+      "setup_cost": 570.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 81.82,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 4,
+      "quantities": {
+        "A": 57,
+        "B": 43,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.12
+      },
+      "profit": 6887.2,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 43
+        },
+        {
+          "product_id": "A",
+          "quantity": 57
+        }
+      ],
+      "sales": {
+        "A": 56,
+        "B": 42,
+        "C": 0
+      },
+      "revenue": 13814.2,
+      "production_cost": 6620.41,
+      "setup_cost": 305.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 80.49,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    },
+    {
+      "week": 5,
+      "quantities": {
+        "A": 51,
+        "B": 48,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 137.77
+      },
+      "profit": 6867.78,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 48
+        },
+        {
+          "product_id": "A",
+          "quantity": 51
+        }
+      ],
+      "sales": {
+        "A": 50,
+        "B": 46,
+        "C": 0
+      },
+      "revenue": 13807.91,
+      "production_cost": 6633.53,
+      "setup_cost": 305.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 79.09,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    },
+    {
+      "week": 6,
+      "quantities": {
+        "A": 47,
+        "B": 48,
+        "C": 2
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 137.77
+      },
+      "profit": 6568.44,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 2
+        },
+        {
+          "product_id": "B",
+          "quantity": 48
+        },
+        {
+          "product_id": "A",
+          "quantity": 47
+        }
+      ],
+      "sales": {
+        "A": 46,
+        "B": 46,
+        "C": 2
+      },
+      "revenue": 13783.73,
+      "production_cost": 6643.69,
+      "setup_cost": 570.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 77.48,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 7,
+      "quantities": {
+        "A": 55,
+        "B": 42,
+        "C": 2
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.27
+      },
+      "profit": 6591.17,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 2
+        },
+        {
+          "product_id": "B",
+          "quantity": 42
+        },
+        {
+          "product_id": "A",
+          "quantity": 55
+        }
+      ],
+      "sales": {
+        "A": 54,
+        "B": 40,
+        "C": 2
+      },
+      "revenue": 13789.18,
+      "production_cost": 6626.41,
+      "setup_cost": 570.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 79.24,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 8,
+      "quantities": {
+        "A": 61,
+        "B": 38,
+        "C": 2
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.6
+      },
+      "profit": 6612.14,
+      "batch_sequence": [
+        {
+          "product_id": "C",
+          "quantity": 2
+        },
+        {
+          "product_id": "B",
+          "quantity": 38
+        },
+        {
+          "product_id": "A",
+          "quantity": 61
+        }
+      ],
+      "sales": {
+        "A": 60,
+        "B": 36,
+        "C": 2
+      },
+      "revenue": 13796.93,
+      "production_cost": 6613.19,
+      "setup_cost": 570.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 80.69,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 3
+    },
+    {
+      "week": 9,
+      "quantities": {
+        "A": 69,
+        "B": 35,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.82
+      },
+      "profit": 6926.03,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 35
+        },
+        {
+          "product_id": "A",
+          "quantity": 69
+        }
+      ],
+      "sales": {
+        "A": 68,
+        "B": 33,
+        "C": 0
+      },
+      "revenue": 13826.8,
+      "production_cost": 6594.17,
+      "setup_cost": 305.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 83.29,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    },
+    {
+      "week": 10,
+      "quantities": {
+        "A": 63,
+        "B": 39,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 138.47
+      },
+      "profit": 6906.61,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 39
+        },
+        {
+          "product_id": "A",
+          "quantity": 63
+        }
+      ],
+      "sales": {
+        "A": 62,
+        "B": 38,
+        "C": 0
+      },
+      "revenue": 13820.5,
+      "production_cost": 6607.29,
+      "setup_cost": 305.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 81.89,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    },
+    {
+      "week": 11,
+      "quantities": {
+        "A": 53,
+        "B": 46,
+        "C": 0
+      },
+      "resource_usage": {
+        "labor": 118.0,
+        "material": 137.89
+      },
+      "profit": 6874.25,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 46
+        },
+        {
+          "product_id": "A",
+          "quantity": 53
+        }
+      ],
+      "sales": {
+        "A": 52,
+        "B": 45,
+        "C": 0
+      },
+      "revenue": 13810.01,
+      "production_cost": 6629.15,
+      "setup_cost": 305.0,
+      "holding_cost": 1.6,
+      "equipment_utilization_percent": 79.56,
+      "defect_rates": {
+        "A": 0.02,
+        "B": 0.04,
+        "C": 0.03
+      },
+      "batch_count": 2
+    }
+  ],
+  "batch_sequence": [
+    {
+      "product_id": "C",
+      "quantity": 8
+    },
+    {
+      "product_id": "B",
+      "quantity": 2
+    },
+    {
+      "product_id": "C",
+      "quantity": 6
+    },
+    {
+      "product_id": "B",
+      "quantity": 38
+    },
+    {
+      "product_id": "A",
+      "quantity": 53
+    },
+    {
+      "product_id": "C",
+      "quantity": 0
+    },
+    {
+      "product_id": "B",
+      "quantity": 42
+    },
+    {
+      "product_id": "A",
+      "quantity": 59
+    },
+    {
+      "product_id": "C",
+      "quantity": 2
+    },
+    {
+      "product_id": "B",
+      "quantity": 35
+    },
+    {
+      "product_id": "A",
+      "quantity": 65
+    },
+    {
+      "product_id": "B",
+      "quantity": 43
+    },
+    {
+      "product_id": "A",
+      "quantity": 57
+    },
+    {
+      "product_id": "B",
+      "quantity": 48
+    },
+    {
+      "product_id": "A",
+      "quantity": 51
+    },
+    {
+      "product_id": "C",
+      "quantity": 2
+    },
+    {
+      "product_id": "B",
+      "quantity": 48
+    },
+    {
+      "product_id": "A",
+      "quantity": 47
+    },
+    {
+      "product_id": "C",
+      "quantity": 2
+    },
+    {
+      "product_id": "B",
+      "quantity": 42
+    },
+    {
+      "product_id": "A",
+      "quantity": 55
+    },
+    {
+      "product_id": "C",
+      "quantity": 2
+    },
+    {
+      "product_id": "B",
+      "quantity": 38
+    },
+    {
+      "product_id": "A",
+      "quantity": 61
+    },
+    {
+      "product_id": "B",
+      "quantity": 35
+    },
+    {
+      "product_id": "A",
+      "quantity": 69
+    },
+    {
+      "product_id": "B",
+      "quantity": 39
+    },
+    {
+      "product_id": "A",
+      "quantity": 63
+    },
+    {
+      "product_id": "B",
+      "quantity": 46
+    },
+    {
+      "product_id": "A",
+      "quantity": 53
+    }
+  ],
+  "inventories": {
+    "A": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "B": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "C": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "total_profit": 88131.68,
+  "total_cost": 79025.99,
+  "elapsed_seconds": 0.02,
+  "iterations": 42,
+  "total_sales": {
+    "A": 670,
+    "B": 467,
+    "C": 32
+  },
+  "total_revenue": 167157.67,
+  "total_production_cost": 73936.79,
+  "total_setup_cost": 5070.0,
+  "total_holding_cost": 19.2
+}

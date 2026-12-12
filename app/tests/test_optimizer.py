@@ -242,6 +242,52 @@ def test_cli_runs_pipeline_and_serializes_result(tmp_path) -> None:
     assert output["total_profit"] == pytest.approx(8.0)
 
 
+def test_cli_writes_intermediate_calculation_journal(tmp_path) -> None:
+    input_path = tmp_path / "enterprise.json"
+    output_path = tmp_path / "result.json"
+    log_path = tmp_path / "calculation.jsonl"
+    data = enterprise_data()
+    product_b = dict(data["products"][0])
+    product_b.update({"id": "B", "name": "Product B"})
+    data["products"].append(product_b)
+    data["resources"][0]["weekly_capacity"] = 2
+    data["equipment"][0]["weekly_capacity"] = 2
+    data["warehouse"]["capacity"] = 2
+    input_path.write_text(json.dumps(data), encoding="utf-8")
+
+    assert main(
+        [
+            str(input_path),
+            "--output",
+            str(output_path),
+            "--log",
+            str(log_path),
+        ]
+    ) == 0
+
+    entries = [
+        json.loads(line)
+        for line in log_path.read_text(encoding="utf-8").splitlines()
+    ]
+    events = {(entry["module"], entry["event"]) for entry in entries}
+    assert ("pipeline", "started") in events
+    assert ("data_loader", "enterprise_loaded") in events
+    assert ("simplex", "problem_prepared") in events
+    assert ("simplex", "pivot") in events
+    assert ("simplex", "weekly_plan") in events
+    assert ("genetic", "search_completed") in events
+    assert ("genetic", "generation_completed") in events
+    assert ("bellman", "action_evaluated") in events
+    assert ("bellman", "candidate_scored") in events
+    assert ("bellman", "optimization_completed") in events
+    assert ("optimizer", "result_validated") in events
+    assert ("pipeline", "result_saved") in events
+    assert [entry["sequence"] for entry in entries] == list(
+        range(1, len(entries) + 1)
+    )
+    assert all(entry["run_id"] == entries[0]["run_id"] for entry in entries)
+
+
 def test_export_rounds_only_copy_of_continuous_solution(tmp_path) -> None:
     data = enterprise_data()
     data["products"][0]["defect_rate"] = 0.02

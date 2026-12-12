@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Динамическое программирование">
+    <mxGraphModel dx="1400" dy="900" grid="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1450">
+      <root>
+        <mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="2" value="Начало" style="ellipse;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="600" y="20" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="3" value="Ввести Enterprise,&#xa;планы-кандидаты и запасы" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="110" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="4" value="Проверить горизонт, кандидатов&#xa;и начальные запасы" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="210" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="5" value="Инициализировать состояние:&#xa;(неделя, остатки, последний продукт)" style="shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="540" y="310" width="320" height="80" as="geometry"/></mxCell>
+        <mxCell id="6" value="Неделя равна&#xa;горизонт?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="575" y="420" width="250" height="100" as="geometry"/></mxCell>
+        <mxCell id="7" value="Вернуть 0 как&#xa;конечную прибыль" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="910" y="435" width="300" height="70" as="geometry"/></mxCell>
+        <mxCell id="8" value="Получить набор действий&#xa;для текущей недели" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="550" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="9" value="Есть нерассмотренное&#xa;действие?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="575" y="650" width="250" height="100" as="geometry"/></mxCell>
+        <mxCell id="10" value="Вычислить продажи, годный выпуск,&#xa;остатки и недельную прибыль" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="780" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="11" value="Переход допустим по&#xa;ресурсам и складу?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="575" y="880" width="250" height="100" as="geometry"/></mxCell>
+        <mxCell id="12" value="Прибыль больше&#xa;текущего рекордa?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="575" y="1010" width="250" height="100" as="geometry"/></mxCell>
+        <mxCell id="13" value="Записать value и&#xa;оптимальное действие" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="910" y="1025" width="300" height="70" as="geometry"/></mxCell>
+        <mxCell id="14" value="Все действия рассмотрены?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="575" y="1140" width="250" height="100" as="geometry"/></mxCell>
+        <mxCell id="15" value="Восстановить оптимальные&#xa;действия по всем неделям" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="1270" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="16" value="Повторно проверить&#xa;ограничения и агрегаты" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="560" y="1370" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="17" value="Вернуть OptimizationResult" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;" vertex="1" parent="1"><mxGeometry x="560" y="1470" width="280" height="70" as="geometry"/></mxCell>
+        <mxCell id="18" value="Конец" style="ellipse;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="600" y="1570" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="20" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="21" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="3" target="4" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="22" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="4" target="5" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="23" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="5" target="6" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="24" value="Да" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="6" target="7" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="25" value="Нет" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="6" target="8" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="26" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="8" target="9" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="27" value="Да" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="9" target="10" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="28" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="10" target="11" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="29" value="Нет" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="11" target="9" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="470" y="930"/><mxPoint x="470" y="700"/></Array></mxGeometry></mxCell>
+        <mxCell id="30" value="Да" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="11" target="12" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="31" value="Да" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="12" target="13" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="32" value="Нет" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="12" target="14" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="470" y="1060"/><mxPoint x="470" y="1190"/></Array></mxGeometry></mxCell>
+        <mxCell id="33" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="13" target="14" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1060" y="1190"/></Array></mxGeometry></mxCell>
+        <mxCell id="34" value="Нет" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="14" target="9" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="470" y="1190"/><mxPoint x="470" y="700"/></Array></mxGeometry></mxCell>
+        <mxCell id="35" value="Да" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="14" target="15" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="36" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="15" target="16" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="37" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="16" target="17" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="38" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="17" target="18" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="39" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" source="7" target="18" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1060" y="1600"/></Array></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

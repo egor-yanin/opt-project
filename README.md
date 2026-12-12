@@ -263,6 +263,7 @@ python -m pytest app/tests/
 - [`docs/04_algorithm.md`](docs/04_algorithm.md) — алгоритмы и блок-схемы;
 - [`docs/05_example.md`](docs/05_example.md) — пример расчёта и проверка;
 - [`docs/06_conclusion.md`](docs/06_conclusion.md) — выводы и ограничения.
+- [`docs/diagrams/`](docs/diagrams/) — схемы алгоритмов по ГОСТ 19.701-90 в Draw.io.
 
 Специализированные документы проектирования:
 
