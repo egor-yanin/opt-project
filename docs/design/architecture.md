@@ -2,6 +2,8 @@
 
 ## C4 уровень 1: System Context
 
+![C4 System Context](diagrams/c4/context.drawio.png)
+
 ```mermaid
 flowchart LR
     P[Производственный планировщик]
@@ -21,6 +23,8 @@ flowchart LR
 Система является локальным консольным приложением и не обращается к внешним серверам.
 
 ## C4 уровень 2: Containers
+
+![C4 Containers](diagrams/c4/containers.drawio.png)
 
 ```mermaid
 flowchart LR
@@ -42,6 +46,8 @@ flowchart LR
 Технологии: Python 3.11+, NumPy, pytest, Matplotlib.
 
 ## C4 уровень 3: Components
+
+![C4 Components](diagrams/c4/components.drawio.png)
 
 ```mermaid
 flowchart TD
@@ -71,6 +77,8 @@ flowchart TD
 `ProductionOptimizer` является оркестратором. Он формирует недельные план-кандидаты, запускает ГА, передаёт данные Беллману и повторно проверяет итог.
 
 ## C4 уровень 4: Code
+
+![C4 Code](diagrams/c4/code.drawio.png)
 
 Основные интерфейсы:
 

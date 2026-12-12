@@ -11,6 +11,17 @@
 - [Схема генетического алгоритма](diagrams/genetic.drawio);
 - [Схема динамического программирования](diagrams/bellman.drawio).
 
+Экспортированные изображения Draw.io:
+
+- [Общая схема алгоритма](diagrams/general_algorithm.drawio.png)
+- [Схема симплекс-метода](diagrams/simplex.drawio.png)
+- [Схема генетического алгоритма](diagrams/genetic.drawio.png)
+- [Схема динамического программирования](diagrams/bellman.drawio.png)
+
+### Общая схема алгоритма
+
+![Общая схема алгоритма](diagrams/general_algorithm.drawio.png)
+
 Файлы содержат стандартные обозначения ГОСТ:
 
 - овал — начало и конец;
@@ -95,6 +106,8 @@ flowchart TD
 
 ## Алгоритм симплекс-метода
 
+![Схема симплекс-метода](diagrams/simplex.drawio.png)
+
 ```mermaid
 flowchart TD
     Start([Начало]) --> Init[/Ввести c, A, b/]
@@ -121,6 +134,8 @@ flowchart TD
 
 ## Алгоритм генетического поиска
 
+![Схема генетического алгоритма](diagrams/genetic.drawio.png)
+
 ```mermaid
 flowchart TD
     Start([Начало]) --> Validate[Проверить Enterprise и партии]
@@ -146,6 +161,8 @@ flowchart TD
 Fitness равен отрицательной суммарной стоимости переходов на каждом оборудовании. Seed задаёт воспроизводимый генератор случайных чисел.
 
 ## Алгоритм динамического программирования
+
+![Схема динамического программирования](diagrams/bellman.drawio.png)
 
 ```mermaid
 flowchart TD
@@ -189,4 +206,3 @@ flowchart TD
     Return --> End([Конец])
     Error --> End
 ```
-
