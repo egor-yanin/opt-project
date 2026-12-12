@@ -28,6 +28,9 @@ class GeneticAlgorithmConfig:
         mutation_rate: Вероятность перестановки двух партий в потомке,
             от 0 до 1 включительно.
         seed: Начальное значение генератора случайных чисел или ``None``.
+        stagnation_limit: Максимальное число последовательных поколений без
+            улучшения до остановки; `None` отключает это условие, ноль
+            останавливает поиск до создания поколений.
     """
 
     population_size: int
@@ -38,7 +41,12 @@ class GeneticAlgorithmConfig:
     stagnation_limit: int | None = None
 
     def __post_init__(self) -> None:
-        """Проверить диапазоны параметров до запуска поиска."""
+        """Проверить диапазоны конфигурации при её создании.
+
+        Raises:
+            ValueError: Если размер популяции, вероятности, seed или критерий
+                остановки имеют недопустимое значение.
+        """
         if (
             not isinstance(self.population_size, int)
             or isinstance(self.population_size, bool)
@@ -84,7 +92,17 @@ class GeneticAlgorithmConfig:
 
 @dataclass(frozen=True)
 class GeneticGenerationResult:
-    """Сводка одного поколения генетического поиска."""
+    """Метрики одного поколения генетического поиска.
+
+    Attributes:
+        generation: Порядковый номер поколения.
+        best_fitness: Наилучший fitness поколения.
+        best_sequence: Последовательность партий у лучшей особи поколения.
+        population_size: Число особей в поколении.
+        elapsed_seconds: Время формирования и оценки поколения, в секундах.
+        average_fitness: Средний fitness популяции, если он рассчитан.
+        worst_fitness: Наименьший fitness популяции, если он рассчитан.
+    """
 
     generation: int
     best_fitness: float
@@ -97,7 +115,19 @@ class GeneticGenerationResult:
 
 @dataclass(frozen=True)
 class GeneticResult:
-    """Подробный результат генетического поиска."""
+    """Лучшее решение и метрики завершённого генетического поиска.
+
+    Attributes:
+        sequence: Лучшая найденная последовательность партий.
+        fitness: Fitness итоговой последовательности (отрицательная
+            стоимость переналадки).
+        generations_executed: Число обработанных поколений.
+        elapsed_seconds: Полное время поиска, в секундах.
+        stopping_reason: Причина остановки (`generations_limit`,
+            `stagnation_limit` или `insufficient_batches`).
+        initial_fitness: Лучший fitness начальной популяции.
+        history: Метрики каждого обработанного поколения.
+    """
 
     sequence: tuple[ProductionBatch, ...]
     fitness: float
@@ -128,6 +158,9 @@ class GeneticAlgorithm:
     ``config.seed``; повторные вызовы :meth:`optimize` с одним экземпляром
     и теми же данными дают одинаковый результат при заданном seed.
 
+    Attributes:
+        config: Конфигурация параметров генетического поиска.
+
     Args:
         config: Проверенная конфигурация генетического алгоритма.
 
@@ -137,6 +170,15 @@ class GeneticAlgorithm:
     """
 
     def __init__(self, config: GeneticAlgorithmConfig) -> None:
+        """Создать алгоритм с проверенной конфигурацией.
+
+        Args:
+            config: Размер популяции, параметры операторов, seed и критерий
+                остановки.
+
+        Raises:
+            TypeError: Если `config` не является `GeneticAlgorithmConfig`.
+        """
         if not isinstance(config, GeneticAlgorithmConfig):
             raise TypeError("config должен быть GeneticAlgorithmConfig.")
         self.config = config
@@ -182,7 +224,20 @@ class GeneticAlgorithm:
         enterprise: Enterprise,
         batches: list[ProductionBatch],
     ) -> GeneticResult:
-        """Выполнить поиск и вернуть последовательность и метрики запуска."""
+        """Найти лучший порядок партий и вернуть метрики поколений.
+
+        Args:
+            enterprise: Предприятие с таблицами стоимости переналадок.
+            batches: Партии, состав которых алгоритм сохраняет неизменным.
+
+        Returns:
+            Подробный результат с fitness, причиной остановки и историей.
+
+        Raises:
+            ValueError: Если модель предприятия или входные партии некорректны.
+            RuntimeError: Если внутренние проверки итоговой последовательности
+                или fitness обнаружат несогласованность.
+        """
         self._validate_enterprise(enterprise)
         self._validate_sequence(enterprise, batches)
         self._random = random.Random(self.config.seed)
@@ -471,12 +526,26 @@ class GeneticAlgorithm:
 
     @staticmethod
     def _batch_key(batch: ProductionBatch) -> tuple[str, float]:
-        """Получить ключ сравнения партии по продукту и количеству."""
+        """Получить ключ равенства партий по продукту и объёму.
+
+        Args:
+            batch: Партия для сравнения.
+
+        Returns:
+            Пара `(product_id, quantity)`.
+        """
         return batch.product_id, batch.quantity
 
     @staticmethod
     def _validate_batch_values(sequence: list[ProductionBatch]) -> None:
-        """Проверить структуру и количество партий в последовательности."""
+        """Проверить тип, идентификатор и количество каждой партии.
+
+        Args:
+            sequence: Последовательность для проверки.
+
+        Raises:
+            ValueError: Если список или одна из партий некорректны.
+        """
         if not isinstance(sequence, list):
             raise ValueError("Последовательность партий должна быть списком.")
         for batch in sequence:
@@ -505,7 +574,16 @@ class GeneticAlgorithm:
         enterprise: Enterprise,
         sequence: list[ProductionBatch],
     ) -> None:
-        """Проверить партии и наличие соответствующих им продуктов."""
+        """Проверить партии и наличие соответствующих им продуктов.
+
+        Args:
+            enterprise: Модель с перечнем допустимых продуктов.
+            sequence: Проверяемая последовательность партий.
+
+        Raises:
+            ValueError: Если партия некорректна или ссылается на неизвестный
+                продукт.
+        """
         self._validate_batch_values(sequence)
         product_ids = {product.id for product in enterprise.products}
         unknown_ids = {batch.product_id for batch in sequence} - product_ids
@@ -516,7 +594,15 @@ class GeneticAlgorithm:
 
     @staticmethod
     def _validate_enterprise(enterprise: Enterprise) -> None:
-        """Проверить продукты предприятия и таблицы переналадки оборудования."""
+        """Проверить идентификаторы продуктов и стоимости переналадок.
+
+        Args:
+            enterprise: Проверяемая модель предприятия.
+
+        Raises:
+            ValueError: Если предприятие, продукты или таблицы переналадок
+                некорректны.
+        """
         if not isinstance(enterprise, Enterprise):
             raise ValueError("enterprise должен быть экземпляром Enterprise.")
         validate_enterprise_precision(enterprise)
@@ -563,7 +649,16 @@ class GeneticAlgorithm:
         batches: list[ProductionBatch],
         sequence: tuple[ProductionBatch, ...],
     ) -> None:
-        """Проверить состав и структуру финальной последовательности."""
+        """Проверить неизменность состава найденной последовательности.
+
+        Args:
+            batches: Исходный мультимножество партий.
+            sequence: Финальная неизменяемая последовательность.
+
+        Raises:
+            RuntimeError: Если результат содержит другой состав или тип
+                элементов.
+        """
         if not isinstance(sequence, tuple):
             raise RuntimeError(
                 "Внутренняя ошибка генетического алгоритма: "
@@ -585,7 +680,15 @@ class GeneticAlgorithm:
 
     @staticmethod
     def _fitness_matches(first: float, second: float) -> bool:
-        """Сравнить fitness с допуском для погрешности floating-point."""
+        """Сравнить fitness с учётом погрешности вычислений с плавающей точкой.
+
+        Args:
+            first: Первое значение fitness.
+            second: Второе значение fitness.
+
+        Returns:
+            `True`, если значения совпадают в пределах общего допуска.
+        """
         return isclose(
             first,
             second,

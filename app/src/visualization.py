@@ -20,6 +20,13 @@ def _save_or_show(
     *,
     close: bool = True,
 ) -> None:
+    """Сохранить PNG-график и при необходимости освободить его ресурсы.
+
+    Args:
+        figure: Объект Matplotlib Figure.
+        output_path: Путь для PNG или `None`, если сохранение не требуется.
+        close: Закрыть фигуру после обработки.
+    """
     if output_path:
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -31,6 +38,14 @@ def _save_or_show(
 
 
 def _money(value: float) -> str:
+    """Форматировать денежное значение с двумя знаками после запятой.
+
+    Args:
+        value: Денежное значение.
+
+    Returns:
+        Строка с разделителями разрядов и двумя десятичными знаками.
+    """
     return f"{float(value):,.2f}"
 
 
@@ -39,6 +54,13 @@ def _add_exact_value_table(
     columns: Sequence[str],
     rows: Sequence[Sequence[object]],
 ) -> None:
+    """Добавить к графику отдельную панель точных табличных значений.
+
+    Args:
+        axis: Ось графика, которую нужно сдвинуть над таблицей.
+        columns: Заголовки столбцов.
+        rows: Строки точных значений.
+    """
     figure = axis.figure
     row_count = len(rows)
     # Give the table its own lower panel. The height grows with the number of
@@ -63,6 +85,19 @@ def _add_exact_value_table(
 def _results(
     result: OptimizationResult | Sequence[OptimizationResult],
 ) -> list[OptimizationResult]:
+    """Нормализовать один результат или непустую последовательность вариантов.
+
+    Args:
+        result: Один `OptimizationResult` либо последовательность таких
+            результатов.
+
+    Returns:
+        Список проверенных результатов.
+
+    Raises:
+        ValueError: Если последовательность пуста или содержит объект другого
+            типа.
+    """
     if isinstance(result, OptimizationResult):
         return [result]
     if not isinstance(result, Sequence) or not result:
@@ -79,7 +114,25 @@ def plot_production_plan(
     *,
     labels: Sequence[str] | None = None,
 ) -> Any:
-    """Построить динамику выпуска по неделям и экспортировать график."""
+    """Построить динамику выпуска продукции по неделям.
+
+    На графике каждой продукции соответствует отдельная линия. Числовые
+    значения дополнительно выводятся в таблице под графиком.
+
+    Args:
+        result: Результат оптимизации или список сравниваемых результатов.
+        output_path: Необязательный путь сохранения PNG.
+        enterprise: Модель для получения полного и упорядоченного списка
+            продуктов; без неё продукты берутся из недельных планов.
+        labels: Названия вариантов при сравнении нескольких результатов.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        ValueError: Если список результатов или названия вариантов некорректны.
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     variants = _results(result)
@@ -147,7 +200,21 @@ def plot_inventory_levels(
     *,
     labels: Sequence[str] | None = None,
 ) -> Any:
-    """Построить динамику запасов с ограничением вместимости склада."""
+    """Построить динамику запасов и линию вместимости склада.
+
+    Args:
+        result: Результат оптимизации или список сравниваемых результатов.
+        output_path: Необязательный путь сохранения PNG.
+        enterprise: Модель для списка продуктов, горизонта и вместимости склада.
+        labels: Названия вариантов при сравнении нескольких результатов.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        ValueError: Если список результатов или названия вариантов некорректны.
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     variants = _results(result)
@@ -224,7 +291,26 @@ def plot_resource_utilization(
     *,
     labels: Sequence[str] | None = None,
 ) -> Any:
-    """Сравнить использованную и доступную мощность ресурсов."""
+    """Сравнить суммарный расход ресурсов и доступную мощность.
+
+    Args:
+        result: Результат оптимизации или список сравниваемых результатов.
+        output_path: Необязательный путь сохранения PNG.
+        enterprise: Модель для расчёта суммарной доступной мощности; если
+            отсутствует, доступные значения будут показаны как нулевые.
+        labels: Названия результатов; функция отображает первый вариант.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        ValueError: Если переданы пустые или некорректные результаты.
+        OSError: Если график невозможно сохранить по заданному пути.
+
+    Notes:
+        При передаче нескольких вариантов график ресурсов показывает первый
+        вариант; другие производственные графики поддерживают сравнение линий.
+    """
     import matplotlib.pyplot as plt
 
     variants = _results(result)
@@ -303,7 +389,23 @@ def plot_profit_cost_structure(
     output_path: str | None = None,
     enterprise: Enterprise | None = None,
 ) -> Any:
-    """Показать выручку, затраты и штрафы за неудовлетворённый спрос."""
+    """Показать выручку, затраты и стоимость неудовлетворённого спроса.
+
+    Штраф оценивается как недополученная выручка при наличии модели
+    предприятия; он не входит в целевую функцию оптимизатора.
+
+    Args:
+        result: Итоговые агрегированные финансовые показатели.
+        output_path: Необязательный путь сохранения PNG.
+        enterprise: Модель для вычисления недополученной выручки; без неё
+            соответствующий показатель равен нулю.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     revenue = getattr(result, "total_revenue", 0.0)
@@ -355,7 +457,19 @@ def plot_demand_vs_sales(
     enterprise: Enterprise,
     output_path: str | None = None,
 ) -> Any:
-    """Сравнить спрос и фактические продажи для каждого продукта."""
+    """Сравнить недельный спрос и фактические продажи по продуктам.
+
+    Args:
+        result: Итоговые недельные планы с рассчитанными продажами.
+        enterprise: Модель с недельным спросом и плановым горизонтом.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     figure, axis = plt.subplots(figsize=(11, 6))
@@ -415,7 +529,18 @@ def plot_demand_vs_sales(
 
 
 def plot_simplex_convergence(simplex_result: Any, output_path: str | None = None) -> Any:
-    """Показать изменение целевой функции по итерациям симплекс-метода."""
+    """Показать историю целевой функции симплекс-метода.
+
+    Args:
+        simplex_result: Результат с итоговым значением и историей итераций.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     history = getattr(simplex_result, "history", ())
@@ -457,7 +582,25 @@ def plot_simplex_convergence(simplex_result: Any, output_path: str | None = None
 
 
 def plot_simplex_tableau(simplex_result: Any, output_path: str | None = None) -> Any:
-    """Показать базис и числовые значения ключевых итераций симплекс-таблицы."""
+    """Показать табличную сводку последних симплекс-итераций.
+
+    Для каждой итерации показываются входящая/выходящая переменные, значение
+    целевой функции и первые значения правой части таблицы.
+
+    Args:
+        simplex_result: Результат симплекс-решения с историей таблиц.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+
+    Notes:
+        Для компактности отображаются не более восьми последних итераций и
+        первых восьми значений правой части каждой таблицы.
+    """
     import matplotlib.pyplot as plt
 
     history = getattr(simplex_result, "history", ())
@@ -515,7 +658,21 @@ def plot_simplex_tableau(simplex_result: Any, output_path: str | None = None) ->
 
 
 def plot_genetic_convergence(genetic_result: Any, output_path: str | None = None) -> Any:
-    """Показать лучшую, среднюю и худшую приспособленность по поколениям."""
+    """Показать динамику стоимости переналадок по поколениям ГА.
+
+    Fitness алгоритма равен отрицательной стоимости, поэтому отображаемые
+    линии имеют обратный знак и показывают стоимость минимизации.
+
+    Args:
+        genetic_result: Результат ГА с историей поколений.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     history = list(getattr(genetic_result, "history", ()) or ())
@@ -576,7 +733,19 @@ def plot_genetic_convergence(genetic_result: Any, output_path: str | None = None
 
 
 def plot_batch_sequence(genetic_result: Any, output_path: str | None = None) -> Any:
-    """Показать найденный порядок изготовления производственных партий."""
+    """Показать порядок и объём каждой найденной партии.
+
+    Args:
+        genetic_result: Подробный результат ГА либо объект с атрибутом
+            `sequence` или `batch_sequence`.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+    """
     import matplotlib.pyplot as plt
 
     sequence = getattr(genetic_result, "sequence", ())
@@ -612,7 +781,22 @@ def plot_batch_sequence(genetic_result: Any, output_path: str | None = None) -> 
 
 
 def plot_bellman_values(bellman_optimizer: Any, output_path: str | None = None) -> Any:
-    """Показать значения функции Беллмана по этапам планирования."""
+    """Показать наибольшие сохранённые значения Беллмана по неделям.
+
+    Args:
+        bellman_optimizer: Оптимизатор с заполненным словарём `value_function`.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если график невозможно сохранить по заданному пути.
+
+    Notes:
+        Для каждого этапа выбирается максимальное значение среди посещённых
+        состояний; это сводный график, не траектория единственного состояния.
+    """
     import matplotlib.pyplot as plt
 
     value_function = getattr(bellman_optimizer, "value_function", {})
@@ -663,7 +847,23 @@ def plot_bellman_actions(
     enterprise: Enterprise | None = None,
     output_path: str | None = None,
 ) -> Any:
-    """Показать оптимальные недельные действия динамического программирования."""
+    """Показать табличную сводку оптимальных действий Беллмана.
+
+    Args:
+        bellman_optimizer: Оптимизатор с заполненным словарём `optimal_actions`.
+        enterprise: Модель предприятия для контекста вызова; содержимое
+            таблицы формируется из сохранённых данных оптимизатора.
+        output_path: Необязательный путь сохранения PNG.
+
+    Returns:
+        Объект `matplotlib.figure.Figure`.
+
+    Raises:
+        OSError: Если таблицу невозможно сохранить по заданному пути.
+
+    Notes:
+        Для сохранения читаемости выводятся первые 30 состояний.
+    """
     import matplotlib.pyplot as plt
 
     actions = getattr(bellman_optimizer, "optimal_actions", {})
@@ -726,7 +926,19 @@ def export_visualization_data(
     enterprise: Enterprise,
     output_directory: str,
 ) -> list[str]:
-    """Экспортировать точные числовые таблицы для всех основных графиков."""
+    """Экспортировать точные исходные значения графиков в CSV.
+
+    Args:
+        result: Итог оптимизации без округления значений.
+        enterprise: Модель со спросом, ресурсами и параметрами склада.
+        output_directory: Каталог для создания CSV-файлов.
+
+    Returns:
+        Список путей пяти созданных CSV-файлов.
+
+    Raises:
+        OSError: Если невозможно создать каталог или записать таблицы.
+    """
     import csv
 
     directory = Path(output_directory)
@@ -734,6 +946,13 @@ def export_visualization_data(
     exported: list[str] = []
 
     def write_csv(filename: str, headers: Sequence[str], rows: Sequence[Sequence[object]]) -> None:
+        """Записать таблицу CSV и добавить созданный путь к отчёту.
+
+        Args:
+            filename: Имя CSV-файла внутри каталога экспорта.
+            headers: Заголовки таблицы.
+            rows: Строки таблицы.
+        """
         path = directory / filename
         with path.open("w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
@@ -828,7 +1047,19 @@ def create_visualization_report(
     result: OptimizationResult,
     output_directory: str,
 ) -> list[str]:
-    """Создать полный набор графиков и таблиц исходных числовых значений."""
+    """Создать отчёт PNG-графиков и CSV-таблиц производственного результата.
+
+    Args:
+        enterprise: Модель предприятия для ограничений и сравнения со спросом.
+        result: Результат сквозной оптимизации.
+        output_directory: Каталог для создаваемых файлов отчёта.
+
+    Returns:
+        Список путей к шести PNG-графикам и пяти CSV-файлам.
+
+    Raises:
+        OSError: Если каталог или любой файл отчёта невозможно создать.
+    """
     directory = Path(output_directory)
     directory.mkdir(parents=True, exist_ok=True)
     exports = [

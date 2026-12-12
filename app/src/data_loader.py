@@ -12,7 +12,21 @@ else:
 
 
 def load_enterprise(path: str) -> Enterprise:
-    """Загрузить параметры предприятия из JSON-файла."""
+    """Загрузить модель предприятия из проверенного JSON-файла.
+
+    Десятичные значения сначала разбираются без потери точности, затем
+    приводятся к `float` после проверки точности каждого параметра.
+
+    Args:
+        path: Путь к UTF-8 JSON-файлу с параметрами предприятия.
+
+    Returns:
+        Заполненная модель `Enterprise`.
+
+    Raises:
+        ValueError: Если файл недоступен, содержит некорректный JSON или
+            параметры не соответствуют схеме и ограничениям.
+    """
     try:
         raw_data = json.loads(
             Path(path).read_text(encoding="utf-8"),
@@ -142,7 +156,17 @@ def load_enterprise(path: str) -> Enterprise:
 
 
 def validate_enterprise_data(data: dict[str, object]) -> None:
-    """Проверить структуру и значения данных предприятия."""
+    """Проверить структуру и значения входных данных предприятия.
+
+    Проверяются обязательные поля, ссылки между сущностями, диапазоны чисел,
+    допустимая десятичная точность и целочисленные количества.
+
+    Args:
+        data: Декодированный корневой JSON-объект предприятия.
+
+    Raises:
+        ValueError: Если структура или хотя бы одно значение недопустимы.
+    """
     if not isinstance(data, dict):
         raise ValueError("Корневой объект JSON должен быть объектом предприятия.")
     horizon = _positive_int(data.get("planning_horizon", 12))
@@ -271,24 +295,73 @@ def validate_enterprise_data(data: dict[str, object]) -> None:
 
 
 def _object(value: object, name: str) -> dict[str, object]:
+    """Проверить, что значение является объектом JSON.
+
+    Args:
+        value: Проверяемое значение.
+        name: Имя поля для сообщения об ошибке.
+
+    Returns:
+        Значение как словарь.
+
+    Raises:
+        ValueError: Если значение не является словарём.
+    """
     if not isinstance(value, dict):
         raise ValueError(f"{name} должен быть объектом.")
     return value
 
 
 def _list(value: object, name: str) -> list[object]:
+    """Проверить, что значение является массивом JSON.
+
+    Args:
+        value: Проверяемое значение.
+        name: Имя поля для сообщения об ошибке.
+
+    Returns:
+        Значение как список.
+
+    Raises:
+        ValueError: Если значение не является списком.
+    """
     if not isinstance(value, list):
         raise ValueError(f"{name} должен быть списком.")
     return value
 
 
 def _string(value: object, name: str) -> str:
+    """Проверить непустую строку и вернуть её.
+
+    Args:
+        value: Проверяемое значение.
+        name: Имя поля для сообщения об ошибке.
+
+    Returns:
+        Проверенная строка.
+
+    Raises:
+        ValueError: Если значение не является непустой строкой.
+    """
     if not isinstance(value, str) or not value:
         raise ValueError(f"{name} должен быть непустой строкой.")
     return value
 
 
 def _number(value: object, name: str, max_places: int | None = None) -> float:
+    """Проверить конечное число и допустимую десятичную точность.
+
+    Args:
+        value: Числовое значение, не являющееся булевым.
+        name: Имя поля для сообщения об ошибке.
+        max_places: Максимальное число знаков после запятой.
+
+    Returns:
+        Проверенное число в формате `float`.
+
+    Raises:
+        ValueError: Если значение нечисловое, бесконечное или слишком точное.
+    """
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float, Decimal))
@@ -311,6 +384,19 @@ def _nonnegative_number(
     name: str,
     max_places: int | None = None,
 ) -> float:
+    """Проверить число на конечность, точность и неотрицательность.
+
+    Args:
+        value: Проверяемое значение.
+        name: Имя поля для сообщения об ошибке.
+        max_places: Максимальное число знаков после запятой.
+
+    Returns:
+        Проверенное число в формате `float`.
+
+    Raises:
+        ValueError: Если значение отрицательное или не прошло числовую проверку.
+    """
     number = _number(value, name, max_places)
     if number < 0:
         raise ValueError(f"{name} должен быть неотрицательным.")
@@ -318,6 +404,18 @@ def _nonnegative_number(
 
 
 def _integer_quantity(value: object, name: str) -> int:
+    """Проверить неотрицательное целое количество, представимое как float64.
+
+    Args:
+        value: Проверяемое значение.
+        name: Имя поля для сообщения об ошибке.
+
+    Returns:
+        Проверенное значение типа `int`.
+
+    Raises:
+        ValueError: Если значение дробное, отрицательное или нечисловое.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         raise ValueError(f"{name} должно быть целым числом.")
     try:
@@ -336,10 +434,29 @@ def _integer_quantity(value: object, name: str) -> int:
 
 
 def _positive_int(value: object) -> int:
+    """Проверить положительное целое значение горизонта планирования.
+
+    Args:
+        value: Проверяемое значение.
+
+    Returns:
+        Проверенный горизонт типа `int`.
+
+    Raises:
+        ValueError: Если значение не является положительным целым числом.
+    """
     if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
         raise ValueError("planning_horizon должен быть положительным целым числом.")
     return value
 
 
 def _reject_json_constant(value: str) -> None:
+    """Отклонить нестандартный числовой литерал JSON.
+
+    Args:
+        value: Литерал `NaN` или бесконечности из JSON-парсера.
+
+    Raises:
+        ValueError: Всегда, поскольку такие значения запрещены проектом.
+    """
     raise ValueError(f"Недопустимое числовое значение в JSON: {value}.")

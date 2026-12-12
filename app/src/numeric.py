@@ -1,4 +1,4 @@
-"""Shared numeric validation and precision policy."""
+"""Общие допуски, проверки типов и политика точности числовых данных."""
 
 from decimal import Decimal, InvalidOperation
 from math import isfinite
@@ -15,7 +15,18 @@ OBJECTIVE_TOLERANCE = 1e-6
 
 
 def decimal_value(value: object, name: str) -> Decimal:
-    """Convert a numeric input to Decimal without accepting text or booleans."""
+    """Преобразовать числовое значение в Decimal без потери точности.
+
+    Args:
+        value: Число типа `int`, `float` или `Decimal`; строки и bool запрещены.
+        name: Имя параметра для включения в сообщение об ошибке.
+
+    Returns:
+        Конечное значение `Decimal`, которое также представимо как float64.
+
+    Raises:
+        ValueError: Если тип значения недопустим или число не является конечным.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         raise ValueError(f"{name} должен быть числом.")
     try:
@@ -38,7 +49,17 @@ def validate_decimal_places(
     max_places: int,
     name: str,
 ) -> None:
-    """Reject an input value whose decimal scale exceeds the field limit."""
+    """Проверить, что десятичная точность не превышает заданный предел.
+
+    Args:
+        value: Проверяемое числовое значение.
+        max_places: Максимальное число знаков после запятой.
+        name: Имя параметра для сообщения об ошибке.
+
+    Raises:
+        ValueError: Если значение не является допустимым числом или содержит
+            больше знаков после запятой, чем разрешено.
+    """
     converted = decimal_value(value, name)
     decimal_places = max(0, -converted.as_tuple().exponent)
     if decimal_places > max_places:
@@ -48,7 +69,16 @@ def validate_decimal_places(
 
 
 def validate_integer_quantity(value: object, name: str) -> None:
-    """Require a finite, non-negative quantity with no fractional component."""
+    """Проверить конечное неотрицательное целое количество.
+
+    Args:
+        value: Проверяемое количество.
+        name: Имя параметра для сообщения об ошибке.
+
+    Raises:
+        ValueError: Если значение отрицательное, дробное или не является
+            конечным числом.
+    """
     converted = decimal_value(value, name)
     if converted < 0:
         raise ValueError(f"{name} должно быть неотрицательным.")
@@ -57,7 +87,19 @@ def validate_integer_quantity(value: object, name: str) -> None:
 
 
 def validate_enterprise_precision(enterprise: Enterprise) -> None:
-    """Validate precision of domain inputs without rounding computed values."""
+    """Проверить точность входных параметров предприятия без округления.
+
+    Для цен и денежных затрат разрешено до двух знаков, для доли брака,
+    расходов и мощностей — до четырёх. Спрос и исходные запасы должны быть
+    целыми неотрицательными числами. Результаты промежуточных вычислений эта
+    функция не проверяет и не изменяет.
+
+    Args:
+        enterprise: Проверяемая модель производственной системы.
+
+    Raises:
+        ValueError: Если поле нарушает требование точности или целочисленности.
+    """
     for product in enterprise.products:
         validate_decimal_places(product.unit_price, 2, f"Цена продукта {product.id}")
         validate_decimal_places(product.unit_cost, 2, f"Себестоимость продукта {product.id}")

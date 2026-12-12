@@ -12,7 +12,11 @@ else:
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
-    """Создать анализатор аргументов командной строки."""
+    """Создать парсер аргументов запуска приложения.
+
+    Returns:
+        Парсер с путями входных данных и результата, seed и каталогом графиков.
+    """
     parser = argparse.ArgumentParser(
         description="Сквозная оптимизация производственного плана."
     )
@@ -42,7 +46,22 @@ def run_optimization(
     output_path: str = "optimization_results.json",
     plots_directory: str | None = None,
 ) -> int:
-    """Загрузить исходные данные, выполнить оптимизацию и сохранить результат."""
+    """Выполнить оптимизацию и сохранить результат и необязательный отчёт.
+
+    Args:
+        input_path: Путь к JSON-файлу предприятия.
+        seed: Необязательный seed генетического алгоритма.
+        output_path: Путь выходного JSON-файла.
+        plots_directory: Если задан, каталог для PNG-графиков и CSV-таблиц.
+
+    Returns:
+        Код завершения `0` после успешного сохранения.
+
+    Raises:
+        OSError: Если невозможно прочитать или записать указанный файл.
+        ValueError: Если входные данные некорректны или оптимизация не может
+            построить допустимое решение.
+    """
     enterprise = load_enterprise(input_path)
     optimizer = ProductionOptimizer()
     result = optimizer.optimize(enterprise, seed=seed)
@@ -61,7 +80,18 @@ def run_optimization(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Разобрать аргументы командной строки и запустить приложение."""
+    """Разобрать CLI-аргументы, запустить оптимизацию и сообщить об ошибках.
+
+    Args:
+        argv: Аргументы командной строки; `None` означает `sys.argv`.
+
+    Returns:
+        Код завершения `0` при успехе и `2` при ошибке ввода-вывода или данных.
+
+    Raises:
+        SystemExit: Может возникнуть у `argparse` при `--help` или ошибке
+            разбора аргументов.
+    """
     arguments = build_argument_parser().parse_args(argv)
     try:
         return run_optimization(

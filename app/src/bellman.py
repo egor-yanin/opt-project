@@ -35,6 +35,18 @@ StateKey = tuple[int, tuple[float, ...], str | None]
 
 
 class TransitionDetails(NamedTuple):
+    """Расчётные показатели недельного перехода системы.
+
+    Attributes:
+        next_inventory: Остатки продукции после удовлетворения спроса, в ед.
+        sales: Фактические продажи по продуктам, в ед.
+        revenue: Выручка за неделю в денежных единицах.
+        production_cost: Производственные затраты за неделю.
+        setup_cost: Затраты на переналадку внутри недели и при входе в неё.
+        holding_cost: Затраты хранения остатков после продаж.
+        last_product_id: Идентификатор последнего изготовленного продукта.
+    """
+
     next_inventory: dict[str, float]
     sales: dict[str, float]
     revenue: float
@@ -45,10 +57,20 @@ class TransitionDetails(NamedTuple):
 
     @property
     def total_cost(self) -> float:
+        """Вернуть сумму затрат за неделю.
+
+        Returns:
+            Сумма производственных затрат, переналадки и хранения.
+        """
         return self.production_cost + self.setup_cost + self.holding_cost
 
     @property
     def profit(self) -> float:
+        """Вернуть чистую прибыль недельного перехода.
+
+        Returns:
+            Выручка за вычетом производственных затрат, переналадки и хранения.
+        """
         return self.revenue - self.total_cost
 
 
@@ -56,8 +78,28 @@ class DynamicProgrammingOptimizer:
     """Оптимизатор недельного производства и запасов на всём горизонте.
 
     Действиями служат переданные недельные планы. Они описывают валовый выпуск
-    продукции; продажи учитывают долю брака, спрос и доступные запасы. Внутри
-    одной недели переналадки считаются в порядке продукции в ``enterprise``.
+    продукции; продажи учитывают долю брака, спрос и доступные запасы. Планы
+    с явно заданной последовательностью партий учитывают порядок переналадок,
+    а планы без неё используют порядок продуктов предприятия.
+
+    Attributes:
+        feasibility_tolerance: Допуск проверки ресурсных, складских и иных
+            ограничений.
+        objective_tolerance: Допуск сравнения значений целевой функции.
+        value_function: Значения оптимальной будущей прибыли для посещённых
+            состояний `(неделя, запасы, последняя продукция)`.
+        optimal_actions: Выбранное действие для каждого состояния.
+        elapsed_seconds: Длительность последнего вызова `optimize`, в секундах.
+        states_evaluated: Число рассмотренных состояний в последнем запуске.
+
+    Args:
+        holding_costs: Необязательные затраты хранения на единицу продукта.
+            Если не заданы, используются значения из `Enterprise`.
+        feasibility_tolerance: Положительный конечный допуск допустимости.
+        objective_tolerance: Положительный конечный допуск сравнения прибыли.
+
+    Raises:
+        ValueError: Если переданы некорректные затраты хранения или допуски.
     """
 
     def __init__(
@@ -67,6 +109,16 @@ class DynamicProgrammingOptimizer:
         feasibility_tolerance: float = FEASIBILITY_TOLERANCE,
         objective_tolerance: float = OBJECTIVE_TOLERANCE,
     ) -> None:
+        """Создать оптимизатор с параметрами стоимости хранения и точности.
+
+        Args:
+            holding_costs: Переопределения затрат хранения по продуктам.
+            feasibility_tolerance: Положительный допуск ограничений.
+            objective_tolerance: Положительный допуск сравнения прибыли.
+
+        Raises:
+            ValueError: Если отображение затрат или допуски некорректны.
+        """
         if holding_costs is not None and not isinstance(holding_costs, Mapping):
             raise ValueError("Затраты на хранение должны быть отображением.")
         if not self._valid_tolerance(feasibility_tolerance) or not self._valid_tolerance(
@@ -112,7 +164,28 @@ class DynamicProgrammingOptimizer:
 
         ``weekly_candidates[week]`` задаёт конечное множество допустимых
         производственных планов-действий для этой недели. Неуказанные в
-        начальном состоянии запасы считаются нулевыми.
+        начальном состоянии запасы считаются нулевыми. Рекурсия максимизирует
+        сумму недельной прибыли, после чего восстанавливает планы и остатки.
+
+        Args:
+            enterprise: Модель предприятия и планового горизонта.
+            weekly_candidates: Список наборов планов; по одному набору на
+                каждую неделю горизонта.
+            initial_inventory: Запасы перед первой неделей, в единицах
+                продукции; по умолчанию используются запасы предприятия.
+
+        Returns:
+            `OptimizationResult` с выбранными планами, продажами, остатками,
+            затратами и статистикой расчёта.
+
+        Raises:
+            ValueError: Если входные данные некорректны, набор кандидатов
+                несовместим с горизонтом или не найден допустимый полный план.
+            RuntimeError: Если восстановленное действие нарушает инварианты.
+
+        Notes:
+            Оптимум относится только к переданным недельным кандидатам, а не
+            ко всем возможным объёмам производства.
         """
         started_at = perf_counter()
         self.value_function = {}
@@ -152,6 +225,17 @@ class DynamicProgrammingOptimizer:
             stock: tuple[float, ...],
             last_product_id: str | None,
         ) -> float | None:
+            """Вернуть лучшую будущую прибыль из заданного состояния.
+
+            Args:
+                week: Индекс следующей недели.
+                stock: Запасы продуктов в порядке `product_ids`.
+                last_product_id: Последний продукт предыдущего действия.
+
+            Returns:
+                Максимальная прибыль до конца горизонта или `None`, если
+                допустимой стратегии из состояния нет.
+            """
             state_key = (week, stock, last_product_id)
             if week == enterprise.planning_horizon:
                 self.value_function[state_key] = 0.0
@@ -279,6 +363,19 @@ class DynamicProgrammingOptimizer:
         Недопустимое действие отклоняется понятной ошибкой. Параметр
         ``last_product_id`` позволяет учесть стоимость переналадки через
         границу недель.
+
+        Args:
+            enterprise: Модель производственной системы.
+            week: Индекс недели, начиная с нуля.
+            inventory: Запасы перед неделей, в единицах продукции.
+            plan: Производственный план на указанную неделю.
+            last_product_id: Продукт последней партии предыдущей недели.
+
+        Returns:
+            Пара из запасов после перехода и чистой прибыли за неделю.
+
+        Raises:
+            ValueError: Если входные данные некорректны или план недопустим.
         """
         transition = self.calculate_transition_details(
             enterprise,
@@ -297,7 +394,21 @@ class DynamicProgrammingOptimizer:
         plan: WeeklyProductionPlan,
         last_product_id: str | None = None,
     ) -> TransitionDetails:
-        """Рассчитать запасы, продажи, прибыль и разбивку затрат за неделю."""
+        """Рассчитать все показатели перехода для недельного действия.
+
+        Args:
+            enterprise: Модель производственной системы.
+            week: Индекс недели, начиная с нуля.
+            inventory: Запасы перед неделей, в единицах продукции.
+            plan: Производственный план на указанную неделю.
+            last_product_id: Продукт последней партии предыдущей недели.
+
+        Returns:
+            Структура с остатками, продажами, выручкой и затратами перехода.
+
+        Raises:
+            ValueError: Если план некорректен или нарушает ограничения.
+        """
         product_ids = self._validate_enterprise(enterprise)
         stock = self._normalize_inventory(enterprise, inventory, product_ids)
         self._validate_plan_shape(enterprise, week, plan, product_ids)
@@ -317,7 +428,16 @@ class DynamicProgrammingOptimizer:
         enterprise: Enterprise,
         inventory: dict[str, float],
     ) -> bool:
-        """Проверить неотрицательность запасов и вместимость склада."""
+        """Проверить допустимость состояния складских запасов.
+
+        Args:
+            enterprise: Модель предприятия с вместимостью склада.
+            inventory: Запасы по идентификаторам продуктов, в единицах.
+
+        Returns:
+            `True`, если запасы корректны, неотрицательны и помещаются на
+            склад; иначе `False`.
+        """
         try:
             product_ids = self._validate_enterprise(enterprise)
             stock = self._normalize_inventory(enterprise, inventory, product_ids)
@@ -336,6 +456,21 @@ class DynamicProgrammingOptimizer:
         plan: WeeklyProductionPlan,
         last_product_id: str | None,
     ) -> TransitionDetails | None:
+        """Рассчитать недельный переход с проверкой ограничений.
+
+        Args:
+            enterprise: Проверенная модель предприятия.
+            week: Индекс недели, начиная с нуля.
+            inventory: Запасы перед переходом по продуктам.
+            plan: Недельный план-кандидат.
+            last_product_id: Последний продукт предшествующей партии.
+
+        Returns:
+            Детали перехода либо `None`, если нарушена мощность или склад.
+
+        Raises:
+            ValueError: Если неделя, план или порядок партий некорректны.
+        """
         product_ids = [product.id for product in enterprise.products]
         if week < 0 or week >= enterprise.planning_horizon:
             raise ValueError("Номер недели выходит за горизонт планирования.")
@@ -421,6 +556,21 @@ class DynamicProgrammingOptimizer:
         quantities: Mapping[str, float],
         product_ids: Sequence[str],
     ) -> list[str]:
+        """Получить порядок продуктов, используемый для расчёта переналадок.
+
+        Args:
+            enterprise: Модель с порядком продуктов по умолчанию.
+            plan: Недельный план с возможным порядком партий.
+            quantities: Объёмы выпуска по продуктам.
+            product_ids: Допустимые идентификаторы продуктов.
+
+        Returns:
+            Список идентификаторов продуктов в порядке изготовления.
+
+        Raises:
+            ValueError: Если партии некорректны или их суммы расходятся с
+                плановыми количествами.
+        """
         if plan.batch_sequence is None:
             return [
                 product.id
@@ -462,6 +612,18 @@ class DynamicProgrammingOptimizer:
         action: WeeklyProductionPlan,
         transition: TransitionDetails,
     ) -> WeeklyProductionPlan:
+        """Сформировать итоговый план с показателями рассчитанного перехода.
+
+        Args:
+            enterprise: Модель производственной системы.
+            week: Индекс недели.
+            action: План-кандидат, выбранный для состояния.
+            transition: Рассчитанные продажи, запасы, прибыль и затраты.
+
+        Returns:
+            Копия недельного плана с согласованными расходами ресурсов и
+            метриками перехода.
+        """
         quantities = {
             product.id: float(action.quantities.get(product.id, 0.0))
             for product in enterprise.products
@@ -509,6 +671,17 @@ class DynamicProgrammingOptimizer:
         )
 
     def _validate_enterprise(self, enterprise: Enterprise) -> list[str]:
+        """Проверить модель предприятия и её числовые параметры.
+
+        Args:
+            enterprise: Проверяемая модель.
+
+        Returns:
+            Идентификаторы продуктов в порядке модели.
+
+        Raises:
+            ValueError: Если параметры, ссылки или идентификаторы некорректны.
+        """
         if not isinstance(enterprise, Enterprise):
             raise ValueError("enterprise должен быть экземпляром Enterprise.")
         validate_enterprise_precision(enterprise)
@@ -607,12 +780,28 @@ class DynamicProgrammingOptimizer:
         return product_ids
 
     def _holding_costs_for(self, enterprise: Enterprise) -> Mapping[str, float]:
+        """Выбрать переопределённые или заданные в модели затраты хранения.
+
+        Args:
+            enterprise: Модель с базовыми затратами хранения.
+
+        Returns:
+            Соответствие идентификаторов продуктов затратам на единицу запаса.
+        """
         if self._holding_costs is not None:
             return self._holding_costs
         return enterprise.holding_costs
 
     @staticmethod
     def _valid_tolerance(value: object) -> bool:
+        """Проверить положительность и конечность допуска.
+
+        Args:
+            value: Кандидат на числовой допуск.
+
+        Returns:
+            `True`, если значение — положительное конечное число, иначе `False`.
+        """
         return (
             not isinstance(value, bool)
             and isinstance(value, (int, float))
@@ -626,6 +815,20 @@ class DynamicProgrammingOptimizer:
         inventory: Mapping[str, float],
         product_ids: Sequence[str],
     ) -> dict[str, float]:
+        """Нормализовать запасы и проверить идентификаторы и склад.
+
+        Args:
+            enterprise: Модель с вместимостью склада.
+            inventory: Запасы, заданные частично или полностью.
+            product_ids: Полный упорядоченный перечень продуктов.
+
+        Returns:
+            Запасы для каждого продукта; отсутствующие значения равны нулю.
+
+        Raises:
+            ValueError: Если запас отрицательный, неизвестный или превышает
+                вместимость склада.
+        """
         if not isinstance(inventory, Mapping):
             raise ValueError("Состояние запасов должно быть отображением product_id -> quantity.")
         unknown_ids = set(inventory) - set(product_ids)
@@ -654,6 +857,20 @@ class DynamicProgrammingOptimizer:
         weekly_candidates: Sequence[Sequence[WeeklyProductionPlan]],
         product_ids: Sequence[str],
     ) -> list[list[WeeklyProductionPlan]]:
+        """Проверить недельные планы-кандидаты для всего горизонта.
+
+        Args:
+            enterprise: Модель предприятия и планового горизонта.
+            weekly_candidates: Списки допустимых действий по неделям.
+            product_ids: Идентификаторы продуктов, допустимые в планах.
+
+        Returns:
+            Списки проверенных кандидатов по неделям.
+
+        Raises:
+            ValueError: Если для недели нет действий или план имеет
+                недопустимую форму.
+        """
         validated: list[list[WeeklyProductionPlan]] = []
         for week, week_candidates in enumerate(weekly_candidates):
             if not isinstance(week_candidates, Sequence) or not week_candidates:
@@ -671,6 +888,18 @@ class DynamicProgrammingOptimizer:
         plan: WeeklyProductionPlan,
         product_ids: Sequence[str],
     ) -> None:
+        """Проверить неделю, количества и состав недельного плана.
+
+        Args:
+            enterprise: Модель, задающая допустимый горизонт.
+            week: Ожидаемый индекс недели, начиная с нуля.
+            plan: Проверяемое действие.
+            product_ids: Идентификаторы продуктов модели.
+
+        Raises:
+            ValueError: Если план относится к другой неделе, содержит
+                неизвестный продукт или недопустимое количество.
+        """
         if not isinstance(week, int) or isinstance(week, bool) or not 0 <= week < enterprise.planning_horizon:
             raise ValueError("Номер недели выходит за горизонт планирования.")
         if not isinstance(plan, WeeklyProductionPlan) or plan.week != week:

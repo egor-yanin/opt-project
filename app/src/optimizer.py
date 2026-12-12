@@ -30,7 +30,25 @@ else:
 
 
 class ProductionOptimizer:
-    """Координирует симплекс, генетический алгоритм и Беллмана."""
+    """Координирует этапы сквозной производственной оптимизации.
+
+    Симплекс формирует недельные планы, генетический алгоритм упорядочивает
+    их партии, а динамическое программирование выбирает действия на всём
+    горизонте с учётом запасов и переналадок.
+
+    Attributes:
+        _holding_costs: Переопределённые затраты хранения или `None`, если
+            используются значения из модели предприятия.
+        _genetic_config: Конфигурация поиска порядка партий.
+        _simplex: Экземпляр недельного симплекс-оптимизатора.
+
+    Args:
+        holding_costs: Необязательные затраты хранения на единицу продукта.
+        genetic_config: Необязательная конфигурация генетического алгоритма.
+
+    Raises:
+        TypeError: Если задана конфигурация неверного типа.
+    """
 
     def __init__(
         self,
@@ -38,6 +56,16 @@ class ProductionOptimizer:
         holding_costs: dict[str, float] | None = None,
         genetic_config: GeneticAlgorithmConfig | None = None,
     ) -> None:
+        """Настроить алгоритмы, используемые координатором.
+
+        Args:
+            holding_costs: Переопределение стоимости хранения по продуктам.
+            genetic_config: Параметры популяции, операторов и остановки ГА.
+
+        Raises:
+            TypeError: Если `genetic_config` не является
+                `GeneticAlgorithmConfig`.
+        """
         if genetic_config is not None and not isinstance(
             genetic_config,
             GeneticAlgorithmConfig,
@@ -67,6 +95,27 @@ class ProductionOptimizer:
         производства. Генетический алгоритм упорядочивает партии прибыльного
         плана, после чего Беллман выбирает недельные действия с учётом запасов
         и переналадок. Оптимальность ограничена этим конечным набором действий.
+
+        Args:
+            enterprise: Проверенная модель предприятия.
+            initial_inventory: Запасы перед первой неделей, в единицах
+                продукции; `None` использует `enterprise.initial_inventory`.
+            seed: Целочисленный seed генетического алгоритма для
+                воспроизводимого упорядочивания партий.
+
+        Returns:
+            Итоговый план по неделям с продажами, остатками и затратами.
+
+        Raises:
+            ValueError: Если параметры предприятия, seed или запасы
+                некорректны либо не найден допустимый план.
+            RuntimeError: Если проверка согласованности результата не пройдена.
+            UnboundedProblemError: Если недельная целевая функция не ограничена.
+            IterationLimitError: Если симплекс исчерпал лимит итераций.
+
+        Examples:
+            >>> enterprise = load_enterprise("app/data/enterprise.json")
+            >>> result = ProductionOptimizer().optimize(enterprise, seed=42)
         """
         if seed is not None and (
             not isinstance(seed, int) or isinstance(seed, bool)
@@ -137,7 +186,16 @@ class ProductionOptimizer:
         return result
 
     def save_results(self, result: OptimizationResult, output_path: str) -> None:
-        """Сохранить сводный результат в JSON."""
+        """Сохранить результат в JSON с округлением только экспортной копии.
+
+        Args:
+            result: Итог оптимизации; объект в памяти не изменяется.
+            output_path: Путь к JSON-файлу результата.
+
+        Raises:
+            TypeError: Если `result` не является `OptimizationResult`.
+            OSError: Если невозможно создать каталог или записать файл.
+        """
         if not isinstance(result, OptimizationResult):
             raise TypeError("result должен быть экземпляром OptimizationResult.")
         path = Path(output_path)
@@ -158,7 +216,18 @@ class ProductionOptimizer:
         initial_inventory: dict[str, float],
         bellman: DynamicProgrammingOptimizer,
     ) -> None:
-        """Повторно проверить согласованность восстановленного расписания."""
+        """Повторно проверить ограничения и агрегаты восстановленного плана.
+
+        Args:
+            enterprise: Модель, по которой получено решение.
+            result: Результат, который требуется проверить.
+            initial_inventory: Запасы до первой недели.
+            bellman: Оптимизатор, используемый для пересчёта переходов.
+
+        Raises:
+            RuntimeError: Если план, запасы, партии или агрегированные
+                финансовые показатели не согласованы.
+        """
         if len(result.weekly_plans) != enterprise.planning_horizon:
             raise RuntimeError("Итог содержит неверное число недельных планов.")
         expected_product_ids = {product.id for product in enterprise.products}
@@ -296,6 +365,16 @@ class ProductionOptimizer:
         enterprise: Enterprise,
         plan: WeeklyProductionPlan,
     ) -> None:
+        """Проверить соответствие суммарных партий выпуску недельного плана.
+
+        Args:
+            enterprise: Модель с перечнем продуктов.
+            plan: План с количествами и порядком партий.
+
+        Raises:
+            RuntimeError: Если партия некорректна или объёмы партий не
+                совпадают с выпуском по продуктам.
+        """
         batch_totals = {product.id: 0.0 for product in enterprise.products}
         for batch in plan.batch_sequence or []:
             if (
@@ -320,11 +399,29 @@ class ProductionOptimizer:
 
     @staticmethod
     def _close(first: float, second: float) -> bool:
+        """Сравнить числа с установленным допуском целевой функции.
+
+        Args:
+            first: Первое сравниваемое значение.
+            second: Второе сравниваемое значение.
+
+        Returns:
+            `True`, если значения близки с абсолютным или относительным
+            допуском `OBJECTIVE_TOLERANCE`.
+        """
         return isclose(first, second, rel_tol=OBJECTIVE_TOLERANCE, abs_tol=OBJECTIVE_TOLERANCE)
 
     @staticmethod
     def _format_result_for_export(result: OptimizationResult) -> dict[str, object]:
-        """Round only the exported copy; in-memory optimization values stay exact."""
+        """Подготовить округлённую копию результата для JSON-экспорта.
+
+        Args:
+            result: Исходный результат, значения которого останутся без
+                изменений.
+
+        Returns:
+            Сериализуемый словарь с форматированными показателями.
+        """
         payload = asdict(result)
         for plan in payload["weekly_plans"]:
             plan["quantities"] = {
