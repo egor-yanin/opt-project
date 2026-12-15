@@ -4,16 +4,20 @@
       "week": 0,
       "quantities": {
         "A": 1,
-        "B": 0
+        "B": 3
       },
       "resource_usage": {
-        "labor": 1.0
+        "labor": 4.0
       },
-      "profit": 4.0,
+      "profit": -10.0,
       "batch_sequence": [
         {
           "product_id": "A",
           "quantity": 1
+        },
+        {
+          "product_id": "B",
+          "quantity": 3
         }
       ],
       "sales": {
@@ -21,46 +25,41 @@
         "B": 0
       },
       "revenue": 10.0,
-      "production_cost": 2.0,
-      "setup_cost": 0.0,
-      "holding_cost": 4.0,
-      "equipment_utilization_percent": 20.0,
+      "production_cost": 8.0,
+      "setup_cost": 2.0,
+      "holding_cost": 10.0,
+      "equipment_utilization_percent": 80.0,
       "defect_rates": {
         "A": 0.0,
         "B": 0.0
       },
-      "batch_count": 1
+      "batch_count": 2
     },
     {
       "week": 1,
       "quantities": {
         "A": 0,
-        "B": 5
+        "B": 0
       },
       "resource_usage": {
-        "labor": 5.0
+        "labor": 0.0
       },
-      "profit": 34.0,
-      "batch_sequence": [
-        {
-          "product_id": "B",
-          "quantity": 5
-        }
-      ],
+      "profit": 50.0,
+      "batch_sequence": [],
       "sales": {
         "A": 0,
         "B": 5
       },
       "revenue": 50.0,
-      "production_cost": 10.0,
-      "setup_cost": 2.0,
-      "holding_cost": 4.0,
-      "equipment_utilization_percent": 100.0,
+      "production_cost": 0.0,
+      "setup_cost": 0.0,
+      "holding_cost": 0.0,
+      "equipment_utilization_percent": 0.0,
       "defect_rates": {
         "A": 0.0,
         "B": 0.0
       },
-      "batch_count": 1
+      "batch_count": 0
     },
     {
       "week": 2,
@@ -71,7 +70,7 @@
       "resource_usage": {
         "labor": 1.0
       },
-      "profit": 2.0,
+      "profit": 6.0,
       "batch_sequence": [
         {
           "product_id": "A",
@@ -85,7 +84,7 @@
       "revenue": 10.0,
       "production_cost": 2.0,
       "setup_cost": 2.0,
-      "holding_cost": 4.0,
+      "holding_cost": 0.0,
       "equipment_utilization_percent": 20.0,
       "defect_rates": {
         "A": 0.0,
@@ -101,7 +100,7 @@
     },
     {
       "product_id": "B",
-      "quantity": 5
+      "quantity": 3
     },
     {
       "product_id": "A",
@@ -115,21 +114,21 @@
       0
     ],
     "B": [
-      2,
-      2,
-      2
+      5,
+      0,
+      0
     ]
   },
-  "total_profit": 40.0,
-  "total_cost": 30.0,
+  "total_profit": 46.0,
+  "total_cost": 24.0,
   "elapsed_seconds": 0.0,
-  "iterations": 6,
+  "iterations": 9,
   "total_sales": {
     "A": 2,
     "B": 5
   },
   "total_revenue": 70.0,
-  "total_production_cost": 14.0,
+  "total_production_cost": 10.0,
   "total_setup_cost": 4.0,
-  "total_holding_cost": 12.0
+  "total_holding_cost": 10.0
 }
