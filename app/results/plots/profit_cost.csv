@@ -1,8 +1,8 @@
 indicator,value
-profit,88131.67812158736
-cost,79025.99423021049
-revenue,167157.67235179787
-production_cost,73936.7942302105
-setup_cost,5070.0
-holding_cost,19.200000000000003
-unmet_demand_penalty,64382.32764820214
+profit,88154.286
+cost,79390.314
+revenue,167544.6
+production_cost,74040.0
+setup_cost,5335.0
+holding_cost,15.313999999999995
+unmet_demand_penalty,63995.4

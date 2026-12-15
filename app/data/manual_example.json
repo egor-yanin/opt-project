@@ -1,0 +1,56 @@
+{
+  "planning_horizon": 3,
+  "products": [
+    {
+      "id": "A",
+      "name": "Продукт A",
+      "unit_price": 10,
+      "unit_cost": 2,
+      "defect_rate": 0,
+      "resource_requirements": {
+        "labor": 1
+      },
+      "demand_by_week": [1, 0, 1]
+    },
+    {
+      "id": "B",
+      "name": "Продукт B",
+      "unit_price": 10,
+      "unit_cost": 2,
+      "defect_rate": 0,
+      "resource_requirements": {
+        "labor": 1
+      },
+      "demand_by_week": [0, 5, 0]
+    }
+  ],
+  "resources": [
+    {
+      "id": "labor",
+      "name": "Труд",
+      "weekly_capacity": 5
+    }
+  ],
+  "equipment": [
+    {
+      "id": "machine",
+      "name": "Линия",
+      "weekly_capacity": 5,
+      "setup_costs": [
+        {"from": "A", "to": "B", "cost": 2},
+        {"from": "B", "to": "A", "cost": 2}
+      ]
+    }
+  ],
+  "warehouse": {
+    "capacity": 5
+  },
+  "holding_costs": {
+    "A": 2,
+    "B": 2
+  },
+  "initial_inventory": {
+    "A": 0,
+    "B": 1
+  }
+}

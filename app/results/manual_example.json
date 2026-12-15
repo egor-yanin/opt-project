@@ -1,0 +1,135 @@
+{
+  "weekly_plans": [
+    {
+      "week": 0,
+      "quantities": {
+        "A": 1,
+        "B": 0
+      },
+      "resource_usage": {
+        "labor": 1.0
+      },
+      "profit": 6.0,
+      "batch_sequence": [
+        {
+          "product_id": "A",
+          "quantity": 1
+        }
+      ],
+      "sales": {
+        "A": 1,
+        "B": 0
+      },
+      "revenue": 10.0,
+      "production_cost": 2.0,
+      "setup_cost": 0.0,
+      "holding_cost": 2.0,
+      "equipment_utilization_percent": 20.0,
+      "defect_rates": {
+        "A": 0.0,
+        "B": 0.0
+      },
+      "batch_count": 1
+    },
+    {
+      "week": 1,
+      "quantities": {
+        "A": 0,
+        "B": 5
+      },
+      "resource_usage": {
+        "labor": 5.0
+      },
+      "profit": 36.0,
+      "batch_sequence": [
+        {
+          "product_id": "B",
+          "quantity": 5
+        }
+      ],
+      "sales": {
+        "A": 0,
+        "B": 5
+      },
+      "revenue": 50.0,
+      "production_cost": 10.0,
+      "setup_cost": 2.0,
+      "holding_cost": 2.0,
+      "equipment_utilization_percent": 100.0,
+      "defect_rates": {
+        "A": 0.0,
+        "B": 0.0
+      },
+      "batch_count": 1
+    },
+    {
+      "week": 2,
+      "quantities": {
+        "A": 1,
+        "B": 0
+      },
+      "resource_usage": {
+        "labor": 1.0
+      },
+      "profit": 4.0,
+      "batch_sequence": [
+        {
+          "product_id": "A",
+          "quantity": 1
+        }
+      ],
+      "sales": {
+        "A": 1,
+        "B": 0
+      },
+      "revenue": 10.0,
+      "production_cost": 2.0,
+      "setup_cost": 2.0,
+      "holding_cost": 2.0,
+      "equipment_utilization_percent": 20.0,
+      "defect_rates": {
+        "A": 0.0,
+        "B": 0.0
+      },
+      "batch_count": 1
+    }
+  ],
+  "batch_sequence": [
+    {
+      "product_id": "A",
+      "quantity": 1
+    },
+    {
+      "product_id": "B",
+      "quantity": 5
+    },
+    {
+      "product_id": "A",
+      "quantity": 1
+    }
+  ],
+  "inventories": {
+    "A": [
+      0,
+      0,
+      0
+    ],
+    "B": [
+      1,
+      1,
+      1
+    ]
+  },
+  "total_profit": 46.0,
+  "total_cost": 24.0,
+  "elapsed_seconds": 0.0,
+  "iterations": 9,
+  "total_sales": {
+    "A": 2,
+    "B": 5
+  },
+  "total_revenue": 70.0,
+  "total_production_cost": 14.0,
+  "total_setup_cost": 4.0,
+  "total_holding_cost": 6.0
+}
