@@ -129,6 +129,35 @@ def test_optimize_week_produces_nothing_when_inventory_covers_demand() -> None:
     assert plan.profit == pytest.approx(100)
 
 
+def test_week_alternatives_cover_priorities_with_integer_feasible_plans() -> None:
+    enterprise = create_enterprise(
+        unit_price=10.0,
+        unit_cost=2.0,
+        defect_rate=0.2,
+        demand=1.0,
+        resource_capacity=10.0,
+        equipment_capacity=10.0,
+        warehouse_capacity=5.0,
+    )
+    enterprise.holding_costs = {"product": 2.0}
+
+    plans = SimplexOptimizer().optimize_week_alternatives(
+        enterprise,
+        week=0,
+    )
+
+    quantities = {
+        int(plan.quantities["product"])
+        for plan in plans
+    }
+    assert {0, 1, 2, 7}.issubset(quantities)
+    for plan in plans:
+        quantity = plan.quantities["product"]
+        assert quantity.is_integer()
+        assert plan.resource_usage["labor"] <= 10.0
+        assert quantity <= 10.0
+
+
 @pytest.mark.parametrize(
     ("resource_capacity", "equipment_capacity", "expected_quantity"),
     [(4, 6, 4), (10, 6, 6)],
@@ -211,3 +240,11 @@ def test_solve_reports_infeasible_problem() -> None:
 def test_optimizer_rejects_invalid_iteration_limit(max_iterations: object) -> None:
     with pytest.raises(ValueError, match="целым числом"):
         SimplexOptimizer(max_iterations=max_iterations)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("node_limit", [0, -1, True, 1.5])
+def test_optimizer_rejects_invalid_integer_search_limit(node_limit: object) -> None:
+    with pytest.raises(ValueError, match="Лимит узлов"):
+        SimplexOptimizer(
+            integer_search_node_limit=node_limit,  # type: ignore[arg-type]
+        )

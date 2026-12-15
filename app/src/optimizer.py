@@ -94,10 +94,10 @@ class ProductionOptimizer:
     ) -> OptimizationResult:
         """Выполнить сквозную оптимизацию на всём горизонте предприятия.
 
-        Для каждой недели симплекс формирует прибыльный план и план без
-        производства. Генетический алгоритм упорядочивает партии прибыльного
-        плана, после чего Беллман выбирает недельные действия с учётом запасов
-        и переналадок. Оптимальность ограничена этим конечным набором действий.
+        Для каждой недели симплекс строит допустимые планы с пятью
+        производственными приоритетами. Генетический алгоритм упорядочивает
+        партии каждого плана, а Беллман выбирает стратегию по суммарной
+        фактической прибыли с учётом текущих запасов и переналадок.
 
         Args:
             enterprise: Проверенная модель предприятия.
@@ -150,19 +150,18 @@ class ProductionOptimizer:
                 },
             )
         weekly_candidates: list[list[WeeklyProductionPlan]] = []
-
         for week in range(enterprise.planning_horizon):
-            simplex_plan = self._simplex.optimize_week(
+            plans = self._simplex.optimize_week_alternatives(
                 enterprise,
                 week,
                 available_inventory=initial_inventory if week == 0 else {},
+                holding_costs=(
+                    self._holding_costs
+                    if self._holding_costs is not None
+                    else enterprise.holding_costs
+                ),
                 journal=journal,
             )
-            batches = [
-                ProductionBatch(product_id=product_id, quantity=float(quantity))
-                for product_id, quantity in simplex_plan.quantities.items()
-                if quantity > 0
-            ]
             week_seed = (
                 seed
                 if seed is not None
@@ -170,34 +169,37 @@ class ProductionOptimizer:
             )
             if week_seed is not None:
                 week_seed += week
-            genetic = GeneticAlgorithm(
-                replace(self._genetic_config, seed=week_seed)
-            )
-            genetic_result = genetic.optimize_result(
-                enterprise,
-                batches,
-                journal=journal,
-                week=week,
-            )
-            simplex_plan.batch_sequence = list(genetic_result.sequence)
-
-            zero_plan = WeeklyProductionPlan(
-                week=week,
-                quantities={product.id: 0.0 for product in enterprise.products},
-                resource_usage={resource.id: 0.0 for resource in enterprise.resources},
-                profit=0.0,
-                batch_sequence=[],
-            )
-            candidates = [simplex_plan]
-            if any(quantity > 0 for quantity in simplex_plan.quantities.values()):
-                candidates.append(zero_plan)
-            weekly_candidates.append(candidates)
+            for plan in plans:
+                batches = [
+                    ProductionBatch(
+                        product_id=product_id,
+                        quantity=float(quantity),
+                    )
+                    for product_id, quantity in plan.quantities.items()
+                    if quantity > 0
+                ]
+                genetic = GeneticAlgorithm(
+                    replace(self._genetic_config, seed=week_seed)
+                )
+                genetic_result = genetic.optimize_result(
+                    enterprise,
+                    batches,
+                    journal=journal,
+                    week=week,
+                )
+                plan.batch_sequence = list(genetic_result.sequence)
+            weekly_candidates.append(plans)
             if journal is not None:
                 journal.record(
                     "optimizer",
                     "weekly_candidates_built",
                     week=week,
-                    output_data=candidates,
+                    input_data={
+                        "available_inventory": (
+                            initial_inventory if week == 0 else {}
+                        )
+                    },
+                    output_data=plans,
                 )
 
         bellman = DynamicProgrammingOptimizer(

@@ -275,6 +275,7 @@ def test_cli_writes_intermediate_calculation_journal(tmp_path) -> None:
     assert ("simplex", "problem_prepared") in events
     assert ("simplex", "pivot") in events
     assert ("simplex", "weekly_plan") in events
+    assert ("simplex", "weekly_alternatives_completed") in events
     assert ("genetic", "search_completed") in events
     assert ("genetic", "generation_completed") in events
     assert ("bellman", "action_evaluated") in events
@@ -288,7 +289,7 @@ def test_cli_writes_intermediate_calculation_journal(tmp_path) -> None:
     assert all(entry["run_id"] == entries[0]["run_id"] for entry in entries)
 
 
-def test_export_rounds_only_copy_of_continuous_solution(tmp_path) -> None:
+def test_optimizer_returns_feasible_integer_production_candidate(tmp_path) -> None:
     data = enterprise_data()
     data["products"][0]["defect_rate"] = 0.02
     data["resources"][0]["weekly_capacity"] = 2
@@ -304,7 +305,7 @@ def test_export_rounds_only_copy_of_continuous_solution(tmp_path) -> None:
     optimizer.save_results(result, str(output_path))
 
     output = json.loads(output_path.read_text(encoding="utf-8"))
-    assert exact_quantity == pytest.approx(1 / 0.98)
+    assert exact_quantity == 1.0
     assert result.weekly_plans[0].quantities["A"] == exact_quantity
     assert output["weekly_plans"][0]["quantities"]["A"] == 1
     assert output["weekly_plans"][0]["batch_sequence"][0]["quantity"] == 1
@@ -315,7 +316,7 @@ def test_export_rounds_only_copy_of_continuous_solution(tmp_path) -> None:
         2,
     )
     assert output["weekly_plans"][0]["defect_rates"] == {"A": 0.02}
-    assert output["weekly_plans"][0]["equipment_utilization_percent"] == 51.02
+    assert output["weekly_plans"][0]["equipment_utilization_percent"] == 50.0
     assert output["total_sales"]["A"] == 1
 
 

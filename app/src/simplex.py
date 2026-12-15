@@ -49,6 +49,15 @@ class InfeasibleProblemError(SimplexError):
     """Задача линейного программирования не имеет допустимого решения."""
 
 
+WEEKLY_OBJECTIVES = (
+    "profit",
+    "minimize_deficit",
+    "minimize_inventory",
+    "profit_after_storage",
+    "resource_utilization",
+)
+
+
 @dataclass(frozen=True)
 class SimplexIteration:
     """Снимок симплекс-таблицы после одного поворота.
@@ -117,15 +126,20 @@ class SimplexOptimizer:
         feasibility_tolerance: Допуск проверки допустимости ограничений.
         optimality_tolerance: Допуск проверки приведённых стоимостей.
         objective_tolerance: Допуск сравнения значений целевой функции.
+        integer_search_node_limit: Максимальное число узлов целочисленного
+            поиска для одного целевого профиля.
 
     Raises:
-        ValueError: Если лимит итераций или любой допуск недопустим.
+        ValueError: Если лимит итераций, лимит поиска или любой допуск
+            недопустим.
 
     Attributes:
         max_iterations: Сохранённый предел итераций.
         feasibility_tolerance: Допуск проверки ограничений.
         optimality_tolerance: Допуск проверки оптимальности.
         objective_tolerance: Допуск сравнения целевой функции.
+        integer_search_node_limit: Максимум узлов ветвей и границ для одной
+            цели.
         tolerance: Совместимый псевдоним `feasibility_tolerance`.
     """
 
@@ -137,6 +151,7 @@ class SimplexOptimizer:
         feasibility_tolerance: float = FEASIBILITY_TOLERANCE,
         optimality_tolerance: float = SIMPLEX_OPTIMALITY_TOLERANCE,
         objective_tolerance: float = OBJECTIVE_TOLERANCE,
+        integer_search_node_limit: int = 10_000,
     ) -> None:
         """Создать оптимизатор с заданными параметрами вычислений.
 
@@ -148,6 +163,8 @@ class SimplexOptimizer:
             feasibility_tolerance: Допуск проверки ограничений.
             optimality_tolerance: Допуск проверки оптимальности.
             objective_tolerance: Допуск сравнения значений целевой функции.
+            integer_search_node_limit: Максимальное число узлов поиска
+                целочисленных решений для одного целевого профиля.
 
         Raises:
             ValueError: Если число итераций или порог точности имеют
@@ -160,6 +177,15 @@ class SimplexOptimizer:
         ):
             raise ValueError(
                 "Число итераций должно быть положительным целым числом."
+            )
+        if (
+            not isinstance(integer_search_node_limit, int)
+            or isinstance(integer_search_node_limit, bool)
+            or integer_search_node_limit <= 0
+        ):
+            raise ValueError(
+                "Лимит узлов целочисленного поиска должен быть "
+                "положительным целым числом."
             )
         if tolerance is not None:
             feasibility_tolerance = optimality_tolerance = objective_tolerance = tolerance
@@ -181,6 +207,7 @@ class SimplexOptimizer:
         self.feasibility_tolerance = float(feasibility_tolerance)
         self.optimality_tolerance = float(optimality_tolerance)
         self.objective_tolerance = float(objective_tolerance)
+        self.integer_search_node_limit = integer_search_node_limit
         self.tolerance = self.feasibility_tolerance
 
     def solve(
@@ -852,6 +879,595 @@ class SimplexOptimizer:
                 output_data=plan,
             )
         return plan
+
+    def optimize_week_alternatives(
+        self,
+        enterprise: Enterprise,
+        week: int,
+        demand: Mapping[str, float] | None = None,
+        available_inventory: Mapping[str, float] | None = None,
+        holding_costs: Mapping[str, float] | None = None,
+        *,
+        journal: CalculationJournal | None = None,
+    ) -> list[WeeklyProductionPlan]:
+        """Построить целочисленные недельные планы с разными приоритетами.
+
+        Переменные линейной модели описывают валовый выпуск, продажи,
+        неудовлетворённый спрос и остатки. Выпуск по каждому продукту
+        ограничен целыми значениями поиском по ветвям и границам; остальные
+        переменные сохраняют непрерывное представление ожидаемого годного
+        выхода при ненулевом браке.
+
+        Args:
+            enterprise: Проверенная модель предприятия.
+            week: Индекс планируемой недели, начиная с нуля.
+            demand: Переопределение спроса; отсутствующие продукты используют
+                спрос предприятия на указанную неделю.
+            available_inventory: Запасы перед неделей; по умолчанию берутся
+                из модели предприятия.
+            holding_costs: Переопределение стоимости хранения по продуктам.
+                Если не задано, используются значения предприятия.
+            journal: Необязательный журнал промежуточных вычислений.
+
+        Returns:
+            Различающиеся по объёмам выпуска планы в формате
+            `WeeklyProductionPlan`. Нулевой план включается всегда.
+
+        Raises:
+            InvalidLinearProgramError: Если параметры предприятия,
+                спрос, запасы или затраты хранения некорректны.
+            InfeasibleProblemError: Если для целевого профиля не существует
+                допустимого плана.
+            IterationLimitError: Если исчерпан лимит итераций симплекса или
+                узлов целочисленного поиска.
+            UnboundedProblemError: Если целевая функция LP не ограничена.
+
+        Notes:
+            Профили `profit`, `minimize_deficit`, `minimize_inventory`,
+            `profit_after_storage` и `resource_utilization` генерируют
+            альтернативы, но не меняют целевую функцию Беллмана. Беллман
+            оценивает каждый план по фактической прибыли всего горизонта.
+        """
+        self._validate_enterprise(enterprise, week)
+        product_ids = [product.id for product in enterprise.products]
+        product_id_set = set(product_ids)
+        normalized_demand = {} if demand is None else dict(demand)
+        if available_inventory is None:
+            available_inventory = enterprise.initial_inventory
+        if not isinstance(available_inventory, Mapping):
+            raise InvalidLinearProgramError(
+                "Складские запасы должны быть отображением product_id -> quantity."
+            )
+        inventory = dict(available_inventory)
+        self._validate_product_values(normalized_demand, product_id_set, "Спрос")
+        unknown_inventory_ids = set(inventory) - product_id_set
+        if unknown_inventory_ids:
+            raise InvalidLinearProgramError(
+                "Складские запасы: неизвестные идентификаторы продуктов "
+                f"{sorted(unknown_inventory_ids)}."
+            )
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(value)
+            or value < 0
+            for value in inventory.values()
+        ):
+            raise InvalidLinearProgramError(
+                "Промежуточные складские запасы должны быть конечными "
+                "неотрицательными числами."
+            )
+        if sum(inventory.values()) > (
+            enterprise.warehouse.capacity + self.feasibility_tolerance
+        ):
+            raise InvalidLinearProgramError(
+                "Суммарные складские запасы превышают вместимость склада."
+            )
+
+        if holding_costs is None:
+            holding_costs = enterprise.holding_costs
+        if not isinstance(holding_costs, Mapping):
+            raise InvalidLinearProgramError(
+                "Затраты на хранение должны быть отображением product_id -> cost."
+            )
+        if set(holding_costs) - product_id_set:
+            raise InvalidLinearProgramError(
+                "Затраты на хранение заданы для неизвестной продукции."
+            )
+        for product_id, cost in holding_costs.items():
+            if (
+                isinstance(cost, bool)
+                or not isinstance(cost, (int, float))
+                or not isfinite(cost)
+                or cost < 0
+            ):
+                raise InvalidLinearProgramError(
+                    f"Затраты на хранение продукта {product_id} "
+                    "должны быть конечным неотрицательным числом."
+                )
+
+        product_count = len(product_ids)
+        variable_count = product_count * 4
+        production_start = 0
+        sales_start = product_count
+        inventory_start = product_count * 2
+        deficit_start = product_count * 3
+        weekly_demand = [
+            float(normalized_demand.get(
+                product.id,
+                product.demand_by_week[week],
+            ))
+            for product in enterprise.products
+        ]
+        stock = [float(inventory.get(product_id, 0.0)) for product_id in product_ids]
+
+        rows: list[list[float]] = []
+        bounds: list[float] = []
+        signs: list[str] = []
+        production_upper_bounds: list[float] = []
+
+        def add_constraint(row: list[float], sign: str, bound: float) -> None:
+            rows.append(row)
+            signs.append(sign)
+            bounds.append(float(bound))
+
+        for product_index, product in enumerate(enterprise.products):
+            inventory_balance = [0.0] * variable_count
+            inventory_balance[production_start + product_index] = (
+                -(1.0 - product.defect_rate)
+            )
+            inventory_balance[sales_start + product_index] = 1.0
+            inventory_balance[inventory_start + product_index] = 1.0
+            add_constraint(inventory_balance, "=", stock[product_index])
+
+            demand_balance = [0.0] * variable_count
+            demand_balance[sales_start + product_index] = 1.0
+            demand_balance[deficit_start + product_index] = 1.0
+            add_constraint(demand_balance, "=", weekly_demand[product_index])
+
+            production_upper_bound = [0.0] * variable_count
+            production_upper_bound[production_start + product_index] = 1.0
+            free_warehouse = max(
+                0.0,
+                enterprise.warehouse.capacity - sum(stock),
+            )
+            good_yield = 1.0 - product.defect_rate
+            maximum_production = (
+                (weekly_demand[product_index] + free_warehouse) / good_yield
+                if good_yield > 0
+                else 0.0
+            )
+            production_upper_bounds.append(maximum_production)
+            add_constraint(
+                production_upper_bound,
+                "<=",
+                maximum_production,
+            )
+
+        for resource in enterprise.resources:
+            row = [0.0] * variable_count
+            for product_index, product in enumerate(enterprise.products):
+                row[production_start + product_index] = (
+                    product.resource_requirements.get(resource.id, 0.0)
+                )
+            add_constraint(row, "<=", resource.weekly_capacity)
+
+        if enterprise.equipment:
+            row = [0.0] * variable_count
+            for product_index in range(product_count):
+                row[production_start + product_index] = 1.0
+            add_constraint(
+                row,
+                "<=",
+                sum(equipment.weekly_capacity for equipment in enterprise.equipment),
+            )
+
+        warehouse_row = [0.0] * variable_count
+        for product_index in range(product_count):
+            warehouse_row[inventory_start + product_index] = 1.0
+        add_constraint(warehouse_row, "<=", enterprise.warehouse.capacity)
+
+        base_constraints = np.asarray(rows, dtype=np.float64)
+        base_bounds = np.asarray(bounds, dtype=np.float64)
+        holding_by_product = {
+            product_id: float(holding_costs.get(product_id, 0.0))
+            for product_id in product_ids
+        }
+
+        profit_objective = np.zeros(variable_count, dtype=np.float64)
+        storage_adjusted_objective = np.zeros(variable_count, dtype=np.float64)
+        deficit_objective = np.zeros(variable_count, dtype=np.float64)
+        inventory_objective = np.zeros(variable_count, dtype=np.float64)
+        utilization_objective = np.zeros(variable_count, dtype=np.float64)
+        for index, product in enumerate(enterprise.products):
+            profit_objective[production_start + index] = -product.unit_cost
+            profit_objective[sales_start + index] = product.unit_price
+            storage_adjusted_objective[production_start + index] = -product.unit_cost
+            storage_adjusted_objective[sales_start + index] = product.unit_price
+            storage_adjusted_objective[inventory_start + index] = (
+                -holding_by_product[product.id]
+            )
+            deficit_objective[deficit_start + index] = -1.0
+            inventory_objective[sales_start + index] = 1.0
+            inventory_objective[inventory_start + index] = -1.0
+            for resource in enterprise.resources:
+                if resource.weekly_capacity > self.feasibility_tolerance:
+                    utilization_objective[production_start + index] += (
+                        product.resource_requirements.get(resource.id, 0.0)
+                        / resource.weekly_capacity
+                    )
+
+        profile_objectives = {
+            "profit": profit_objective,
+            "minimize_deficit": deficit_objective,
+            "profit_after_storage": storage_adjusted_objective,
+            "resource_utilization": utilization_objective,
+        }
+        candidate_by_quantities: dict[tuple[int, ...], WeeklyProductionPlan] = {}
+        zero_solution = np.zeros(variable_count, dtype=np.float64)
+        for index, product_id in enumerate(product_ids):
+            sold_from_stock = min(stock[index], weekly_demand[index])
+            zero_solution[sales_start + index] = sold_from_stock
+            zero_solution[inventory_start + index] = stock[index] - sold_from_stock
+            zero_solution[deficit_start + index] = (
+                weekly_demand[index] - sold_from_stock
+            )
+        candidate_by_quantities[tuple(0 for _ in product_ids)] = (
+            self._alternative_plan_from_solution(
+                enterprise,
+                week,
+                zero_solution,
+                product_ids,
+                production_start,
+                sales_start,
+                inventory_start,
+                holding_by_product,
+            )
+        )
+        completed_profiles: list[str] = []
+
+        for profile in WEEKLY_OBJECTIVES:
+            objective = (
+                inventory_objective
+                if profile == "minimize_inventory"
+                else profile_objectives[profile]
+            )
+            if profile == "minimize_inventory":
+                first_phase_objective = np.zeros(variable_count, dtype=np.float64)
+                first_phase_objective[sales_start:sales_start + product_count] = 1.0
+                _, maximum_sales = self._solve_integer_program(
+                    first_phase_objective,
+                    base_constraints,
+                    base_bounds,
+                    signs,
+                    product_count,
+                    production_upper_bounds,
+                    journal=journal,
+                    week=week,
+                )
+                allowed_deficit = max(
+                    0.0,
+                    sum(weekly_demand)
+                    - maximum_sales
+                    + 10.0
+                    * max(
+                        self.objective_tolerance,
+                        self.feasibility_tolerance,
+                    ),
+                )
+                deficit_constraint = np.zeros(variable_count, dtype=np.float64)
+                deficit_constraint[
+                    deficit_start:deficit_start + product_count
+                ] = 1.0
+                secondary_constraints = np.vstack(
+                    [base_constraints, deficit_constraint]
+                )
+                secondary_bounds = np.append(base_bounds, allowed_deficit)
+                secondary_signs = [*signs, "<="]
+                solution, _ = self._solve_integer_program(
+                    objective,
+                    secondary_constraints,
+                    secondary_bounds,
+                    secondary_signs,
+                    product_count,
+                    production_upper_bounds,
+                    journal=journal,
+                    week=week,
+                )
+            else:
+                solution, _ = self._solve_integer_program(
+                    objective,
+                    base_constraints,
+                    base_bounds,
+                    signs,
+                    product_count,
+                    production_upper_bounds,
+                    journal=journal,
+                    week=week,
+                )
+
+            plan = self._alternative_plan_from_solution(
+                enterprise,
+                week,
+                solution,
+                product_ids,
+                production_start,
+                sales_start,
+                inventory_start,
+                holding_by_product,
+            )
+            quantity_key = tuple(
+                int(plan.quantities[product_id]) for product_id in product_ids
+            )
+            candidate_by_quantities.setdefault(quantity_key, plan)
+            completed_profiles.append(profile)
+            if journal is not None:
+                journal.record(
+                    "simplex",
+                    "weekly_plan",
+                    week=week,
+                    input_data={"objective_profile": profile},
+                    output_data=plan,
+                )
+
+        candidates = list(candidate_by_quantities.values())
+        if journal is not None:
+            journal.record(
+                "simplex",
+                "weekly_alternatives_completed",
+                week=week,
+                input_data={
+                    "objective_profiles": completed_profiles,
+                    "available_inventory": stock,
+                    "demand": weekly_demand,
+                },
+                output_data=candidates,
+            )
+        return candidates
+
+    def _solve_integer_program(
+        self,
+        objective: Sequence[float] | np.ndarray,
+        constraints: np.ndarray,
+        bounds: np.ndarray,
+        constraint_signs: Sequence[str],
+        integer_variable_count: int,
+        integer_upper_bounds: Sequence[float],
+        *,
+        journal: CalculationJournal | None,
+        week: int,
+    ) -> tuple[np.ndarray, float]:
+        """Решить LP-релаксацию методом ветвей и границ по переменным выпуска.
+
+        Args:
+            objective: Коэффициенты линейной цели максимизации.
+            constraints: Матрица ограничений и балансов.
+            bounds: Правая часть ограничений.
+            constraint_signs: Знаки строк матрицы.
+            integer_variable_count: Число первых переменных, требующих целых
+                значений.
+            journal: Журнал для записи корневой LP-задачи.
+            week: Индекс недели для записей журнала.
+
+        Returns:
+            Пару из найденного вектора переменных и значения цели.
+
+        Raises:
+            InfeasibleProblemError: Если допустимого целочисленного решения нет.
+            IterationLimitError: Если исчерпан лимит узлов поиска.
+        """
+        objective_vector = np.asarray(objective, dtype=np.float64)
+        if len(integer_upper_bounds) != integer_variable_count:
+            raise InvalidLinearProgramError(
+                "Для каждой целочисленной переменной нужна верхняя граница."
+            )
+        stack: list[tuple[np.ndarray, np.ndarray]] = [
+            (
+                np.zeros(integer_variable_count, dtype=np.float64),
+                np.asarray(integer_upper_bounds, dtype=np.float64),
+            )
+        ]
+        incumbent_solution: np.ndarray | None = None
+        incumbent_value: float | None = None
+        visited_nodes = 0
+
+        while stack:
+            if visited_nodes >= self.integer_search_node_limit:
+                raise IterationLimitError(
+                    "Достигнут лимит узлов целочисленного поиска "
+                    f"({self.integer_search_node_limit})."
+                )
+            lower_bounds, upper_bounds = stack.pop()
+            visited_nodes += 1
+            if np.any(
+                upper_bounds
+                < lower_bounds - self.feasibility_tolerance
+            ):
+                continue
+
+            node_constraints = np.asarray(constraints, dtype=np.float64).copy()
+            node_bounds = np.asarray(bounds, dtype=np.float64).copy()
+            if np.any(lower_bounds):
+                node_bounds -= (
+                    node_constraints[:, :integer_variable_count] @ lower_bounds
+                )
+            node_signs = list(constraint_signs)
+            for row_index, bound in enumerate(node_bounds):
+                if bound < -self.feasibility_tolerance:
+                    node_constraints[row_index] *= -1.0
+                    node_bounds[row_index] *= -1.0
+                    node_signs[row_index] = {
+                        "<=": ">=",
+                        ">=": "<=",
+                        "=": "=",
+                    }[node_signs[row_index]]
+                elif bound < 0:
+                    node_bounds[row_index] = 0.0
+
+            upper_bound_rows: list[np.ndarray] = []
+            upper_bound_values: list[float] = []
+            for index in range(integer_variable_count):
+                if isfinite(upper_bounds[index]):
+                    row = np.zeros(objective_vector.size, dtype=np.float64)
+                    row[index] = 1.0
+                    upper_bound_rows.append(row)
+                    upper_bound_values.append(
+                        max(0.0, upper_bounds[index] - lower_bounds[index])
+                    )
+            if upper_bound_rows:
+                node_constraints = np.vstack(
+                    [node_constraints, *upper_bound_rows]
+                )
+                node_bounds = np.concatenate(
+                    [
+                        node_bounds,
+                        np.asarray(upper_bound_values, dtype=np.float64),
+                    ]
+                )
+                node_signs.extend(["<="] * len(upper_bound_rows))
+            try:
+                result = self.solve_result(
+                    objective_vector,
+                    node_constraints,
+                    node_bounds,
+                    node_signs,
+                    journal=journal if visited_nodes == 1 else None,
+                    week=week,
+                )
+            except InfeasibleProblemError:
+                continue
+
+            objective_bound = result.objective_value + float(
+                np.dot(
+                    objective_vector[:integer_variable_count],
+                    lower_bounds,
+                )
+            )
+            if incumbent_value is not None and objective_bound <= (
+                incumbent_value + self.objective_tolerance
+            ):
+                continue
+
+            candidate_solution = result.solution.copy()
+            candidate_solution[:integer_variable_count] += lower_bounds
+            fractional_index = next(
+                (
+                    index
+                    for index in range(integer_variable_count)
+                    if abs(
+                        candidate_solution[index] - round(candidate_solution[index])
+                    ) > self.feasibility_tolerance
+                ),
+                None,
+            )
+            if fractional_index is None:
+                candidate = candidate_solution
+                for index in range(integer_variable_count):
+                    candidate[index] = round(candidate[index])
+                self._validate_solution(
+                    candidate,
+                    constraints,
+                    bounds,
+                    constraint_signs,
+                )
+                value = float(np.dot(objective_vector, candidate))
+                if incumbent_value is None or value > (
+                    incumbent_value + self.objective_tolerance
+                ):
+                    incumbent_solution = candidate
+                    incumbent_value = value
+                continue
+
+            value = candidate_solution[fractional_index]
+            floor_value = float(np.floor(value))
+            ceil_value = float(np.ceil(value))
+            lower_branch = (lower_bounds.copy(), upper_bounds.copy())
+            lower_branch[1][fractional_index] = min(
+                lower_branch[1][fractional_index],
+                floor_value,
+            )
+            upper_branch = (lower_bounds.copy(), upper_bounds.copy())
+            upper_branch[0][fractional_index] = max(
+                upper_branch[0][fractional_index],
+                ceil_value,
+            )
+            if objective_vector[fractional_index] > self.objective_tolerance:
+                stack.extend([lower_branch, upper_branch])
+            else:
+                stack.extend([upper_branch, lower_branch])
+
+        if incumbent_solution is None or incumbent_value is None:
+            raise InfeasibleProblemError(
+                "Задача не имеет допустимого решения с целыми объёмами выпуска."
+            )
+        return incumbent_solution, incumbent_value
+
+    @staticmethod
+    def _alternative_plan_from_solution(
+        enterprise: Enterprise,
+        week: int,
+        solution: np.ndarray,
+        product_ids: Sequence[str],
+        production_start: int,
+        sales_start: int,
+        inventory_start: int,
+        holding_costs: Mapping[str, float],
+    ) -> WeeklyProductionPlan:
+        """Собрать недельный план из вектора расширенной LP-модели."""
+        quantities = {
+            product_id: float(solution[production_start + index])
+            for index, product_id in enumerate(product_ids)
+        }
+        sales = {
+            product_id: float(solution[sales_start + index])
+            for index, product_id in enumerate(product_ids)
+        }
+        ending_inventory = {
+            product_id: float(solution[inventory_start + index])
+            for index, product_id in enumerate(product_ids)
+        }
+        revenue = sum(
+            sales[product.id] * product.unit_price
+            for product in enterprise.products
+        )
+        production_cost = sum(
+            quantities[product.id] * product.unit_cost
+            for product in enterprise.products
+        )
+        holding_cost = sum(
+            ending_inventory[product.id] * holding_costs.get(product.id, 0.0)
+            for product in enterprise.products
+        )
+        resource_usage = {
+            resource.id: sum(
+                product.resource_requirements.get(resource.id, 0.0)
+                * quantities[product.id]
+                for product in enterprise.products
+            )
+            for resource in enterprise.resources
+        }
+        equipment_capacity = sum(
+            equipment.weekly_capacity for equipment in enterprise.equipment
+        )
+        equipment_utilization = (
+            100.0 * sum(quantities.values()) / equipment_capacity
+            if equipment_capacity > 0
+            else 0.0
+        )
+        return WeeklyProductionPlan(
+            week=week,
+            quantities=quantities,
+            resource_usage=resource_usage,
+            profit=revenue - production_cost - holding_cost,
+            sales=sales,
+            revenue=revenue,
+            production_cost=production_cost,
+            holding_cost=holding_cost,
+            equipment_utilization_percent=equipment_utilization,
+            defect_rates={
+                product.id: product.defect_rate for product in enterprise.products
+            },
+        )
 
     def build_objective(self, enterprise: Enterprise, week: int) -> list[float]:
         """Построить коэффициенты целевой функции для недельного выпуска.
